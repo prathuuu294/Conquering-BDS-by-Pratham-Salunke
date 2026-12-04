@@ -2145,3 +2145,2376 @@
       });
     });
   </script>
+
+<!-- CBDS_PDF_ENGINE_START -->
+<script>
+(function () {
+  const SITE_BRAND = "CONQUERING BDS";
+  const SITE_SUB = "BY PRATHAM SALUNKE  |  LUXURY DENTAL KNOWLEDGE PLATFORM";
+  const SITE_URL = "prathuuu294.github" + ".io/Conquering-BDS-by-Pratham-Salunke";
+
+  const PAGE_W = 210;
+  const PAGE_H = 297;
+  const MARGIN = 14;
+  const CONTENT_W = PAGE_W - MARGIN * 2;
+  const TOP_Y = 29;
+  const BOTTOM_Y = 278;
+
+  const OBSIDIAN = [7, 13, 25];
+  const NAVY = [15, 23, 42];
+  const GOLD = [212, 175, 55];
+  const GOLD_DARK = [138, 102, 14];
+  const GOLD_SOFT = [245, 223, 154];
+  const GOLD_BG = [253, 248, 232];
+  const CYAN = [2, 132, 199];
+  const CYAN_SOFT = [56, 189, 248];
+  const CYAN_BG = [240, 249, 255];
+  const SLATE_BG = [248, 250, 252];
+  const TEXT_DARK = [30, 41, 59];
+  const TEXT_MUTED = [100, 116, 139];
+  const BORDER_LIGHT = [226, 232, 240];
+
+  function savePdfDirect(doc, filename) {
+    try {
+      const blob = doc.output("blob");
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 4000);
+    } catch (e) {
+      doc.save(filename);
+    }
+  }
+
+  function notify(msg) {
+    if (typeof showToast === "function") showToast(msg);
+  }
+
+  function sanitizeText(str) {
+    if (!str) return "";
+    return String(str)
+      .replace(/<[^>]*>/g, "")
+      .replace(/\*\*/g, "")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/\u2022/g, "-")
+      .replace(/\u2192/g, "->")
+      .replace(/\u2190/g, "<-")
+      .replace(/\u2265/g, ">=")
+      .replace(/\u2264/g, "<=")
+      .replace(/\u00B1/g, "+/-")
+      .replace(/\u00D7/g, "x")
+      .replace(/\u00B0/g, " deg")
+      .replace(/[\u00B5\u03BC]/g, "u")
+      .replace(/\u03B1/g, "alpha")
+      .replace(/\u03B2/g, "beta")
+      .replace(/\u03B3/g, "gamma")
+      .replace(/\u03B4/g, "delta")
+      .replace(/\u00B2/g, "2")
+      .replace(/\u00B3/g, "3")
+      .replace(/\u00A0/g, " ")
+      .replace(/[^\x20-\x7E\n]/g, "")
+      .replace(/[ \t]+\n/g, "\n")
+      .trim();
+  }
+
+  function loadCircularLogo(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      const timer = setTimeout(() => resolve(null), 8000);
+      img.onload = () => {
+        clearTimeout(timer);
+        try {
+          const size = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(size / 2, size / 2, size / 2 - 8, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.clip();
+
+          ctx.fillStyle = "#04070D";
+          ctx.fillRect(0, 0, size, size);
+
+          const scale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
+          const dw = img.naturalWidth * scale;
+          const dh = img.naturalHeight * scale;
+          ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+          ctx.restore();
+
+          ctx.beginPath();
+          ctx.arc(size / 2, size / 2, size / 2 - 6, 0, Math.PI * 2);
+          ctx.lineWidth = 10;
+          ctx.strokeStyle = "#D4AF37";
+          ctx.stroke();
+
+          resolve(canvas.toDataURL("image/png"));
+        } catch (e) {
+          resolve(null);
+        }
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve(null);
+      };
+      img.src = src;
+    });
+  }
+
+  function loadFigureAsJpeg(url) {
+    return new Promise((resolve) => {
+      if (!url) return resolve(null);
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      const timer = setTimeout(() => resolve(null), 12000);
+      img.onload = () => {
+        clearTimeout(timer);
+        try {
+          const maxDim = 960;
+          let w = img.naturalWidth || 600;
+          let h = img.naturalHeight || 400;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve({
+            dataUrl: canvas.toDataURL("image/jpeg", 0.86),
+            width: w,
+            height: h
+          });
+        } catch (e) {
+          resolve(null);
+        }
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve(null);
+      };
+      img.src = url;
+    });
+  }
+
+  function svgToJpeg(svgMarkup) {
+    return new Promise((resolve) => {
+      if (!svgMarkup) return resolve(null);
+      try {
+        const cleanSvg = svgMarkup.includes("xmlns=")
+          ? svgMarkup
+          : svgMarkup.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+        const blob = new Blob([cleanSvg], { type: "image/svg+xml;charset=utf-8" });
+        const blobUrl = URL.createObjectURL(blob);
+        const img = new Image();
+        const timer = setTimeout(() => {
+          URL.revokeObjectURL(blobUrl);
+          resolve(null);
+        }, 5000);
+        img.onload = () => {
+          clearTimeout(timer);
+          try {
+            const w = 720;
+            const h = 420;
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#08101E";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            URL.revokeObjectURL(blobUrl);
+            resolve({ dataUrl: canvas.toDataURL("image/jpeg", 0.9), width: w, height: h });
+          } catch (e) {
+            URL.revokeObjectURL(blobUrl);
+            resolve(null);
+          }
+        };
+        img.onerror = () => {
+          clearTimeout(timer);
+          URL.revokeObjectURL(blobUrl);
+          resolve(null);
+        };
+        img.src = blobUrl;
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function resolveFiguresForTopic(rawFigures) {
+    const list = Array.isArray(rawFigures) ? rawFigures : [];
+    const results = await Promise.all(
+      list.map(async (fig) => {
+        let imgObj = null;
+        if (fig.url) imgObj = await loadFigureAsJpeg(fig.url);
+        else if (fig.svg) imgObj = await svgToJpeg(fig.svg);
+        return { fig, imgObj };
+      })
+    );
+    return results.filter((item) => item.imgObj !== null);
+  }
+
+  function renderTopicChapterIntoDoc(doc, data, validFigures, options, pageMetaMap) {
+    const includeFigures = options.includeFigures !== false;
+    const includeViva = options.includeViva !== false;
+    const includeMcqs = options.includeMcqs !== false;
+    const chapterIndex = options.chapterIndex || 0;
+    const chapterTotal = options.chapterTotal || 0;
+
+    const topicTitle = sanitizeText(data.title || "BDS Study Notes");
+    const yearLabel = sanitizeText(data.year || "BDS Curriculum");
+    const subjectLabel = sanitizeText(data.subject || "Dental Science");
+    const dateStr = new Date().toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    });
+
+    function tagCurrentPageMeta() {
+      const pNo = doc.getNumberOfPages();
+      pageMetaMap[pNo] = {
+        rightTop: yearLabel.toUpperCase(),
+        rightBottom: subjectLabel
+      };
+    }
+
+    let y = TOP_Y;
+    tagCurrentPageMeta();
+
+    function ensureSpace(neededMm) {
+      if (y + neededMm > BOTTOM_Y) {
+        doc.addPage();
+        y = TOP_Y;
+        tagCurrentPageMeta();
+        return true;
+      }
+      return false;
+    }
+
+    function drawSectionHeader(label, accentRgb) {
+      ensureSpace(14);
+      y += 2;
+      doc.setFillColor(OBSIDIAN[0], OBSIDIAN[1], OBSIDIAN[2]);
+      doc.roundedRect(MARGIN, y, CONTENT_W, 8.5, 1.8, 1.8, "F");
+
+      doc.setFillColor(accentRgb[0], accentRgb[1], accentRgb[2]);
+      doc.rect(MARGIN, y, 2.6, 8.5, "F");
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text(sanitizeText(label).toUpperCase(), MARGIN + 6, y + 5.7);
+      y += 12;
+    }
+
+    function writeBoldPrefixText(text, leftX, maxW, fontSize, lineH, prefixColor) {
+      const clean = text.replace(/^[\s\-\*]+/, "").trim();
+      if (!clean) return;
+      const cIdx = clean.indexOf(":");
+      const hasPre = cIdx > 0 && cIdx < 58;
+
+      if (hasPre) {
+        const pre = clean.slice(0, cIdx + 1);
+        const rest = clean.slice(cIdx + 1).trim();
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(fontSize);
+        const preW = doc.getTextWidth(pre + " ");
+
+        if (preW < maxW - 18) {
+          const firstAvail = maxW - preW;
+          const words = rest.split(/\s+/).filter(Boolean);
+          let firstRest = "";
+          let cut = 0;
+          doc.setFont("helvetica", "normal");
+          for (let i = 0; i < words.length; i++) {
+            const cand = firstRest ? firstRest + " " + words[i] : words[i];
+            if (doc.getTextWidth(cand) <= firstAvail) {
+              firstRest = cand;
+              cut = i + 1;
+            } else {
+              break;
+            }
+          }
+          ensureSpace(lineH + 1);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(prefixColor[0], prefixColor[1], prefixColor[2]);
+          doc.text(pre, leftX, y);
+
+          if (firstRest) {
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+            doc.text(firstRest, leftX + preW, y);
+          }
+          y += lineH;
+
+          const rem = words.slice(cut).join(" ");
+          if (rem) {
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+            for (const rl of doc.splitTextToSize(rem, maxW)) {
+              ensureSpace(lineH + 0.5);
+              doc.text(rl, leftX, y);
+              y += lineH;
+            }
+          }
+          return;
+        }
+      }
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(fontSize);
+      doc.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+      for (const fl of doc.splitTextToSize(clean, maxW)) {
+        ensureSpace(lineH + 0.5);
+        doc.text(fl, leftX, y);
+        y += lineH;
+      }
+    }
+
+    // Optional Chapter Banner when part of Combined PDF
+    if (chapterTotal > 1) {
+      doc.setFillColor(CYAN_BG[0], CYAN_BG[1], CYAN_BG[2]);
+      doc.setDrawColor(CYAN_SOFT[0], CYAN_SOFT[1], CYAN_SOFT[2]);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(MARGIN, y, CONTENT_W, 6.8, 1.5, 1.5, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.6);
+      doc.setTextColor(CYAN[0], CYAN[1], CYAN[2]);
+      doc.text(
+        `CHAPTER ${String(chapterIndex).padStart(2, "0")} OF ${String(chapterTotal).padStart(2, "0")}`,
+        MARGIN + 4,
+        y + 4.5
+      );
+      if (data.book_name) {
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(TEXT_MUTED[0], TEXT_MUTED[1], TEXT_MUTED[2]);
+        doc.text(sanitizeText(data.book_name).slice(0, 62), PAGE_W - MARGIN - 4, y + 4.5, { align: "right" });
+      }
+      y += 9.5;
+    }
+
+    // 1. HERO TOPIC CARD
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(17);
+    const titleLines = doc.splitTextToSize(topicTitle, CONTENT_W - 12);
+    const heroH = 14 + titleLines.length * 7.2;
+
+    doc.setFillColor(SLATE_BG[0], SLATE_BG[1], SLATE_BG[2]);
+    doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(MARGIN, y, CONTENT_W, heroH, 2.5, 2.5, "FD");
+
+    doc.setFillColor(GOLD[0], GOLD[1], GOLD[2]);
+    doc.rect(MARGIN, y, 2.8, heroH, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(GOLD_DARK[0], GOLD_DARK[1], GOLD_DARK[2]);
+    doc.text(`${yearLabel.toUpperCase()}   |   ${subjectLabel.toUpperCase()}`, MARGIN + 6.5, y + 6.5);
+
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(TEXT_MUTED[0], TEXT_MUTED[1], TEXT_MUTED[2]);
+    doc.text(`Generated: ${dateStr}`, PAGE_W - MARGIN - 4, y + 6.5, { align: "right" });
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(17);
+    doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+    doc.text(titleLines, MARGIN + 6.5, y + 14.5);
+
+    y += heroH + 5;
+
+    // 2. TEXTBOOK CITATIONS
+    const sources = (data.sources || []).map(sanitizeText).filter(Boolean);
+    if (sources.length > 0) {
+      const citeText = sources.join("   |   ");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.2);
+      const citeLines = doc.splitTextToSize(citeText, CONTENT_W - 10);
+      const citeH = 8.5 + citeLines.length * 4.2;
+
+      ensureSpace(citeH + 4);
+      doc.setFillColor(GOLD_BG[0], GOLD_BG[1], GOLD_BG[2]);
+      doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(MARGIN, y, CONTENT_W, citeH, 2, 2, "FD");
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(GOLD_DARK[0], GOLD_DARK[1], GOLD_DARK[2]);
+      doc.text("TEXTBOOK CITATIONS & PAGE REFERENCES", MARGIN + 4.5, y + 5.2);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.2);
+      doc.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+      doc.text(citeLines, MARGIN + 4.5, y + 9.8);
+
+      y += citeH + 5;
+    }
+
+    // 3. CONCEPT OVERVIEW
+    const overview = sanitizeText(data.overview);
+    if (overview) {
+      drawSectionHeader("Concept Overview", CYAN_SOFT);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.8);
+      doc.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+      for (const line of doc.splitTextToSize(overview, CONTENT_W - 4)) {
+        ensureSpace(5.4);
+        doc.text(line, MARGIN + 2, y);
+        y += 4.9;
+      }
+      y += 4;
+    }
+
+    // 4. COMPLETE EXAM NOTES
+    const examPoints = (data.examPoints || []).map(sanitizeText).filter(Boolean);
+    if (examPoints.length > 0) {
+      drawSectionHeader("Complete Textbook Notes (LAQ / SAQ Master Format)", GOLD);
+
+      for (const pt of examPoints) {
+        const lines = pt.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const firstLine = lines[0] || "";
+        const subLines = lines.slice(1);
+        const colonIdx = firstLine.indexOf(":");
+        const hasHeading = colonIdx > 0 && colonIdx < 68;
+
+        ensureSpace(16);
+
+        if (hasHeading) {
+          const heading = firstLine.slice(0, colonIdx).trim().toUpperCase();
+          const bodyFirst = firstLine.slice(colonIdx + 1).trim();
+
+          doc.setFillColor(GOLD_BG[0], GOLD_BG[1], GOLD_BG[2]);
+          doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+          doc.setLineWidth(0.25);
+          doc.roundedRect(MARGIN, y - 3.8, CONTENT_W, 6.8, 1.2, 1.2, "FD");
+          doc.setFillColor(GOLD[0], GOLD[1], GOLD[2]);
+          doc.rect(MARGIN, y - 3.8, 2.2, 6.8, "F");
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9.2);
+          doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+          doc.text(heading, MARGIN + 5, y + 0.8);
+          y += 6.8;
+
+          if (bodyFirst) {
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9.6);
+            doc.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+            for (const bl of doc.splitTextToSize(bodyFirst, CONTENT_W - 5)) {
+              ensureSpace(5.0);
+              doc.text(bl, MARGIN + 3, y);
+              y += 4.7;
+            }
+          }
+        } else {
+          writeBoldPrefixText(firstLine, MARGIN + 3, CONTENT_W - 5, 9.6, 4.7, NAVY);
+        }
+
+        for (const sl of subLines) {
+          ensureSpace(5.2);
+          doc.setFillColor(CYAN[0], CYAN[1], CYAN[2]);
+          doc.circle(MARGIN + 5.8, y - 1.2, 0.85, "F");
+          writeBoldPrefixText(sl, MARGIN + 9, CONTENT_W - 11, 9.3, 4.5, GOLD_DARK);
+          y += 1.0;
+        }
+
+        y += 3.2;
+      }
+      y += 2;
+    }
+
+    // 5. VIVA VOCE & CLINICAL PEARLS
+    const vivaPearls = includeViva ? (data.vivaPearls || []).map(sanitizeText).filter(Boolean) : [];
+    if (vivaPearls.length > 0) {
+      drawSectionHeader("Viva Voce & Clinical Pearls", CYAN_SOFT);
+
+      for (const pearl of vivaPearls) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.3);
+        const pLines = doc.splitTextToSize(pearl, CONTENT_W - 10);
+        const cardH = pLines.length * 4.6 + 6;
+
+        ensureSpace(cardH + 3);
+        doc.setFillColor(CYAN_BG[0], CYAN_BG[1], CYAN_BG[2]);
+        doc.setDrawColor(186, 230, 253);
+        doc.setLineWidth(0.25);
+        doc.roundedRect(MARGIN, y, CONTENT_W, cardH, 1.8, 1.8, "FD");
+
+        doc.setFillColor(CYAN[0], CYAN[1], CYAN[2]);
+        doc.rect(MARGIN, y, 2.2, cardH, "F");
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.3);
+        doc.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+        doc.text(pLines, MARGIN + 5.5, y + 5.2);
+
+        y += cardH + 2.8;
+      }
+      y += 3;
+    }
+
+    // 6. TEXTBOOK FIGURES & DIAGRAMS
+    if (includeFigures && validFigures.length > 0) {
+      drawSectionHeader(`Textbook Figures & Diagrams (${validFigures.length})`, GOLD);
+
+      const GAP = 6;
+      const COL_W = (CONTENT_W - GAP) / 2;
+      const MAX_IMG_H = 56;
+
+      for (let i = 0; i < validFigures.length; i += 2) {
+        const rowItems = validFigures.slice(i, i + 2);
+        const isSingle = rowItems.length === 1;
+        const cardW = isSingle ? Math.min(130, CONTENT_W) : COL_W;
+
+        let rowH = 0;
+        const prepared = rowItems.map(({ fig, imgObj }) => {
+          const innerW = cardW - 6;
+          const aspect = imgObj.width / imgObj.height;
+          let drawW = innerW;
+          let drawH = drawW / aspect;
+          if (drawH > MAX_IMG_H) {
+            drawH = MAX_IMG_H;
+            drawW = drawH * aspect;
+          }
+          const titleStr = sanitizeText(fig.title || "Textbook Figure");
+          const srcStr = sanitizeText(fig.source || "");
+          const capStr = sanitizeText(fig.caption || "");
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(8.2);
+          const tLines = doc.splitTextToSize(titleStr, innerW).slice(0, 2);
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(7.2);
+          const sLines = srcStr ? doc.splitTextToSize(srcStr, innerW).slice(0, 1) : [];
+          const cLines = capStr ? doc.splitTextToSize(capStr, innerW).slice(0, 3) : [];
+
+          const textBlockH =
+            tLines.length * 3.8 + sLines.length * 3.4 + cLines.length * 3.4 + 4;
+          const totalH = drawH + textBlockH + 8;
+          if (totalH > rowH) rowH = totalH;
+
+          return { imgObj, drawW, drawH, tLines, sLines, cLines };
+        });
+
+        ensureSpace(rowH + 5);
+
+        prepared.forEach((item, idx) => {
+          const startX = isSingle
+            ? MARGIN + (CONTENT_W - cardW) / 2
+            : MARGIN + idx * (COL_W + GAP);
+
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+          doc.setLineWidth(0.35);
+          doc.roundedRect(startX, y, cardW, rowH, 2, 2, "FD");
+
+          const imgX = startX + (cardW - item.drawW) / 2;
+          const imgY = y + 3.5;
+          doc.addImage(item.imgObj.dataUrl, "JPEG", imgX, imgY, item.drawW, item.drawH);
+
+          let ty = imgY + item.drawH + 3;
+          doc.setDrawColor(BORDER_LIGHT[0], BORDER_LIGHT[1], BORDER_LIGHT[2]);
+          doc.setLineWidth(0.2);
+          doc.line(startX + 3, ty - 1.5, startX + cardW - 3, ty - 1.5);
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(8.2);
+          doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+          doc.text(item.tLines, startX + 3, ty + 1.5);
+          ty += item.tLines.length * 3.8 + 1.5;
+
+          if (item.sLines.length > 0) {
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7.0);
+            doc.setTextColor(CYAN[0], CYAN[1], CYAN[2]);
+            doc.text(item.sLines, startX + 3, ty + 1);
+            ty += item.sLines.length * 3.5;
+          }
+
+          if (item.cLines.length > 0) {
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7.2);
+            doc.setTextColor(TEXT_MUTED[0], TEXT_MUTED[1], TEXT_MUTED[2]);
+            doc.text(item.cLines, startX + 3, ty + 1.2);
+          }
+        });
+
+        y += rowH + 5;
+      }
+      y += 2;
+    }
+
+    // 7. NEET-MDS / UNIVERSITY MCQ DRILL
+    const mcqs = includeMcqs && Array.isArray(data.mcqs) ? data.mcqs : [];
+    if (mcqs.length > 0) {
+      drawSectionHeader("NEET-MDS & University MCQ Drill (With Key)", CYAN_SOFT);
+
+      mcqs.forEach((m, idx) => {
+        const qText = `Q${idx + 1}. ${sanitizeText(m.q || "")}`;
+        const opts = (m.options || []).map((o, oi) => `${String.fromCharCode(65 + oi)}. ${sanitizeText(o)}`);
+        const ansIdx = Number.isInteger(m.answer) ? m.answer : (Number.isInteger(m.correct) ? m.correct : 0);
+        const ansLetter = String.fromCharCode(65 + Math.max(0, Math.min(3, ansIdx)));
+        const expText = `Answer: Option ${ansLetter}${m.explanation ? " - " + sanitizeText(m.explanation) : ""}`;
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9.5);
+        const qLines = doc.splitTextToSize(qText, CONTENT_W - 8);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.0);
+        const optBlocks = opts.map((o) => doc.splitTextToSize(o, CONTENT_W - 12));
+        const optLinesTotal = optBlocks.reduce((acc, lines) => acc + lines.length, 0);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.4);
+        const expLines = doc.splitTextToSize(expText, CONTENT_W - 10);
+
+        const cardH = qLines.length * 4.6 + optLinesTotal * 4.3 + expLines.length * 4.2 + 12;
+        ensureSpace(cardH + 3);
+
+        doc.setFillColor(SLATE_BG[0], SLATE_BG[1], SLATE_BG[2]);
+        doc.setDrawColor(BORDER_LIGHT[0], BORDER_LIGHT[1], BORDER_LIGHT[2]);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(MARGIN, y, CONTENT_W, cardH, 2, 2, "FD");
+
+        let my = y + 5.5;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9.5);
+        doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+        doc.text(qLines, MARGIN + 4, my);
+        my += qLines.length * 4.6 + 1.5;
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.0);
+        doc.setTextColor(TEXT_DARK[0], TEXT_DARK[1], TEXT_DARK[2]);
+        optBlocks.forEach((lines) => {
+          doc.text(lines, MARGIN + 7, my);
+          my += lines.length * 4.3;
+        });
+
+        my += 1.5;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.4);
+        doc.setTextColor(GOLD_DARK[0], GOLD_DARK[1], GOLD_DARK[2]);
+        doc.text(expLines, MARGIN + 4, my);
+
+        y += cardH + 3.5;
+      });
+    }
+  }
+
+  function stampHeaderAndFooter(doc, logoDataUrl, pageMetaMap, defaultTop, defaultBottom) {
+    const totalPages = doc.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p);
+      const meta = pageMetaMap[p] || { rightTop: defaultTop, rightBottom: defaultBottom };
+
+      doc.setFillColor(OBSIDIAN[0], OBSIDIAN[1], OBSIDIAN[2]);
+      doc.rect(0, 0, PAGE_W, 22, "F");
+
+      doc.setFillColor(GOLD[0], GOLD[1], GOLD[2]);
+      doc.rect(0, 21.3, PAGE_W, 0.8, "F");
+      doc.setFillColor(CYAN_SOFT[0], CYAN_SOFT[1], CYAN_SOFT[2]);
+      doc.rect(0, 22.1, PAGE_W, 0.35, "F");
+
+      let brandX = MARGIN;
+      if (logoDataUrl) {
+        doc.addImage(logoDataUrl, "PNG", MARGIN, 3.5, 14.5, 14.5);
+        brandX = MARGIN + 18;
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12.5);
+      doc.setTextColor(GOLD_SOFT[0], GOLD_SOFT[1], GOLD_SOFT[2]);
+      doc.text(SITE_BRAND, brandX, 10.5);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.8);
+      doc.setTextColor(186, 230, 253);
+      doc.text(SITE_SUB, brandX, 15.6);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.2);
+      doc.setTextColor(GOLD_SOFT[0], GOLD_SOFT[1], GOLD_SOFT[2]);
+      doc.text(sanitizeText(meta.rightTop || "").slice(0, 38), PAGE_W - MARGIN, 10.2, { align: "right" });
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.8);
+      doc.setTextColor(203, 213, 225);
+      doc.text(sanitizeText(meta.rightBottom || "").slice(0, 44), PAGE_W - MARGIN, 15.2, { align: "right" });
+
+      doc.setFillColor(OBSIDIAN[0], OBSIDIAN[1], OBSIDIAN[2]);
+      doc.rect(0, PAGE_H - 13, PAGE_W, 13, "F");
+
+      doc.setFillColor(GOLD[0], GOLD[1], GOLD[2]);
+      doc.rect(0, PAGE_H - 13.5, PAGE_W, 0.6, "F");
+
+      let footX = MARGIN;
+      if (logoDataUrl) {
+        doc.addImage(logoDataUrl, "PNG", MARGIN, PAGE_H - 10.6, 8, 8);
+        footX = MARGIN + 10.5;
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(GOLD_SOFT[0], GOLD_SOFT[1], GOLD_SOFT[2]);
+      doc.text("CONQUERING BDS by Pratham Salunke", footX, PAGE_H - 7.3);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6.8);
+      doc.setTextColor(148, 163, 184);
+      doc.text(SITE_URL, footX, PAGE_H - 3.6);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(GOLD_SOFT[0], GOLD_SOFT[1], GOLD_SOFT[2]);
+      doc.text(`Page ${p} of ${totalPages}`, PAGE_W - MARGIN, PAGE_H - 5.4, { align: "right" });
+    }
+    return totalPages;
+  }
+
+  // Single-Topic Direct Downloadable PDF
+  async function generateLuxuryBDSPdf(btnEl) {
+    const data =
+      window.__cbdsCurrentResult ||
+      (typeof state !== "undefined" ? state.currentResult : null);
+
+    if (!data || !data.title) {
+      notify("Search a BDS topic first to download PDF notes.");
+      return;
+    }
+
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      notify("PDF library still loading - please tap again in 2 seconds.");
+      return;
+    }
+
+    const originalHtml = btnEl ? btnEl.innerHTML : "";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerHTML = "<span>Building PDF...</span>";
+    }
+
+    try {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const logoSrc =
+        (document.getElementById("brand-logo-header") &&
+          document.getElementById("brand-logo-header").src) ||
+        "./logo.png";
+
+      const [logoDataUrl, validFigures] = await Promise.all([
+        loadCircularLogo(logoSrc),
+        resolveFiguresForTopic(data.figures)
+      ]);
+
+      const pageMetaMap = {};
+      renderTopicChapterIntoDoc(
+        doc,
+        data,
+        validFigures,
+        { includeFigures: true, includeViva: true, includeMcqs: true, chapterIndex: 1, chapterTotal: 1 },
+        pageMetaMap
+      );
+
+      const totalPages = stampHeaderAndFooter(
+        doc,
+        logoDataUrl,
+        pageMetaMap,
+        sanitizeText(data.year || "BDS CURRICULUM").toUpperCase(),
+        sanitizeText(data.subject || "Dental Science")
+      );
+
+      const slug = sanitizeText(data.title || "bds-notes")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 50) || "bds-notes";
+
+      savePdfDirect(doc, `${slug}-conquering-bds.pdf`);
+      notify(`PDF downloaded (${totalPages} pages, ${validFigures.length} figures)!`);
+    } catch (err) {
+      console.error("PDF generation failed:", err);
+      notify("PDF generation failed - please try again.");
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = originalHtml;
+      }
+    }
+  }
+
+  // Multi-Topic Combined Direct Downloadable PDF (Cover + Accurate TOC + All Chapters)
+  window.cbdsGenerateCombinedPdf = async function (topicEntries, options, onProgress) {
+    if (!Array.isArray(topicEntries) || topicEntries.length === 0) {
+      notify("Select at least 1 topic to build a Combined PDF.");
+      return false;
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      notify("PDF library still loading - please tap again in 2 seconds.");
+      return false;
+    }
+
+    const opts = Object.assign(
+      { includeFigures: true, includeViva: true, includeMcqs: true, modeLabel: "Textbook Notes" },
+      options || {}
+    );
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const logoSrc =
+      (document.getElementById("brand-logo-header") &&
+        document.getElementById("brand-logo-header").src) ||
+      "./logo.png";
+
+    if (onProgress) onProgress("Loading brand crest & textbook figures...", 72);
+    const logoDataUrl = await loadCircularLogo(logoSrc);
+
+    let totalFigsCount = 0;
+    const preparedTopics = [];
+    for (let i = 0; i < topicEntries.length; i++) {
+      const entry = topicEntries[i];
+      if (onProgress) {
+        const pct = 72 + Math.round(((i + 1) / topicEntries.length) * 18);
+        onProgress(`Preparing figures (${i + 1}/${topicEntries.length}): ${entry.data.title}`, pct);
+      }
+      const validFigs = opts.includeFigures
+        ? await resolveFiguresForTopic(entry.data.figures)
+        : [];
+      totalFigsCount += validFigs.length;
+      preparedTopics.push({ data: entry.data, validFigs });
+    }
+
+    if (onProgress) onProgress("Compiling A4 Combined PDF & Table of Contents...", 94);
+
+    const pageMetaMap = {};
+    const dateStr = new Date().toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric"
+    });
+
+    // Reserve Cover + TOC pages first (up to 15 rows on page 1, 24 rows per overflow TOC page)
+    const ROWS_PAGE_1 = 14;
+    const ROWS_EXTRA = 24;
+    const tocPagesCount =
+      preparedTopics.length <= ROWS_PAGE_1
+        ? 1
+        : 1 + Math.ceil((preparedTopics.length - ROWS_PAGE_1) / ROWS_EXTRA);
+
+    for (let tp = 1; tp <= tocPagesCount; tp++) {
+      if (tp > 1) doc.addPage();
+      pageMetaMap[tp] = {
+        rightTop: "COMBINED STUDY COMPENDIUM",
+        rightBottom: `${preparedTopics.length} Topics • ${opts.modeLabel}`
+      };
+    }
+
+    // Render every topic starting on a clean fresh page and record exact start pages
+    const tocEntries = [];
+    for (let i = 0; i < preparedTopics.length; i++) {
+      const { data, validFigs } = preparedTopics[i];
+      doc.addPage();
+      const startPage = doc.getNumberOfPages();
+      tocEntries.push({
+        num: i + 1,
+        title: sanitizeText(data.title || `Topic ${i + 1}`),
+        meta: sanitizeText(
+          [data.year, data.subject, data.book_name].filter(Boolean).join(" • ")
+        ),
+        page: startPage
+      });
+
+      renderTopicChapterIntoDoc(
+        doc,
+        data,
+        validFigs,
+        {
+          includeFigures: opts.includeFigures,
+          includeViva: opts.includeViva,
+          includeMcqs: opts.includeMcqs,
+          chapterIndex: i + 1,
+          chapterTotal: preparedTopics.length
+        },
+        pageMetaMap
+      );
+    }
+
+    // Populate Cover Banner & Exact Table of Contents on reserved page(s)
+    doc.setPage(1);
+    let cy = TOP_Y + 2;
+
+    doc.setFillColor(OBSIDIAN[0], OBSIDIAN[1], OBSIDIAN[2]);
+    doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+    doc.setLineWidth(0.5);
+    doc.roundedRect(MARGIN, cy, CONTENT_W, 44, 3, 3, "FD");
+    doc.setFillColor(GOLD[0], GOLD[1], GOLD[2]);
+    doc.rect(MARGIN, cy, 3.2, 44, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.2);
+    doc.setTextColor(CYAN_SOFT[0], CYAN_SOFT[1], CYAN_SOFT[2]);
+    doc.text("CONQUERING BDS  |  COMBINED MULTI-TOPIC STUDY NOTES", MARGIN + 8, cy + 10);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(19);
+    doc.setTextColor(GOLD_SOFT[0], GOLD_SOFT[1], GOLD_SOFT[2]);
+    doc.text("BDS Exam Compendium", MARGIN + 8, cy + 21);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(226, 232, 240);
+    doc.text(
+      `${preparedTopics.length} Curated Textbook Chapters  |  ${totalFigsCount} Diagrams  |  Mode: ${sanitizeText(opts.modeLabel)}`,
+      MARGIN + 8,
+      cy + 30
+    );
+
+    doc.setFontSize(7.8);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`Compiled on ${dateStr}  •  100% Standardized BDS Textbook Grounded`, MARGIN + 8, cy + 38);
+
+    cy += 52;
+
+    // TOC Header
+    doc.setFillColor(GOLD_BG[0], GOLD_BG[1], GOLD_BG[2]);
+    doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(MARGIN, cy, CONTENT_W, 8.2, 1.8, 1.8, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.2);
+    doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+    doc.text("TABLE OF CONTENTS", MARGIN + 5, cy + 5.5);
+    doc.setTextColor(GOLD_DARK[0], GOLD_DARK[1], GOLD_DARK[2]);
+    doc.text("PAGE", PAGE_W - MARGIN - 5, cy + 5.5, { align: "right" });
+    cy += 12;
+
+    let currentTocPage = 1;
+    tocEntries.forEach((item, idx) => {
+      if (cy + 13 > BOTTOM_Y && currentTocPage < tocPagesCount) {
+        currentTocPage += 1;
+        doc.setPage(currentTocPage);
+        cy = TOP_Y + 4;
+      }
+
+      const isAlt = idx % 2 === 0;
+      if (isAlt) {
+        doc.setFillColor(SLATE_BG[0], SLATE_BG[1], SLATE_BG[2]);
+        doc.roundedRect(MARGIN, cy - 4, CONTENT_W, 11.5, 1.5, 1.5, "F");
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(GOLD_DARK[0], GOLD_DARK[1], GOLD_DARK[2]);
+      doc.text(`${String(item.num).padStart(2, "0")}.`, MARGIN + 3.5, cy + 1);
+
+      doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+      doc.text(item.title.slice(0, 64), MARGIN + 12, cy + 1);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.4);
+      doc.setTextColor(TEXT_MUTED[0], TEXT_MUTED[1], TEXT_MUTED[2]);
+      doc.text(item.meta.slice(0, 82), MARGIN + 12, cy + 5.6);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(CYAN[0], CYAN[1], CYAN[2]);
+      doc.text(`p. ${item.page}`, PAGE_W - MARGIN - 4, cy + 2.5, { align: "right" });
+
+      cy += 12.2;
+    });
+
+    const totalPages = stampHeaderAndFooter(
+      doc,
+      logoDataUrl,
+      pageMetaMap,
+      "COMBINED STUDY COMPENDIUM",
+      `${preparedTopics.length} BDS Topics`
+    );
+
+    const firstSlug = sanitizeText(preparedTopics[0].data.title || "bds")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 26);
+    const filename = `conquering-bds-combined-${preparedTopics.length}-topics-${firstSlug || "notes"}.pdf`;
+
+    savePdfDirect(doc, filename);
+    if (onProgress) onProgress(`Downloaded ${filename} (${totalPages} pages)!`, 100);
+    notify(`Combined PDF downloaded (${preparedTopics.length} topics, ${totalPages} pages, ${totalFigsCount} figures)!`);
+    return true;
+  };
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("#btn-download-pdf");
+    if (btn) {
+      e.preventDefault();
+      generateLuxuryBDSPdf(btn);
+    }
+  });
+})();
+</script>
+<!-- CBDS_PDF_ENGINE_END -->
+
+<!-- CBDS_BOOK_FILTER_START -->
+<style>
+  #cbds-book-filter-wrap {
+    margin: 12px 0 14px 0;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(11, 18, 34, 0.92), rgba(7, 13, 25, 0.96));
+    border: 1px solid rgba(212, 175, 55, 0.32);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .cbds-bf-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .cbds-bf-label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #F5DF9A;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cbds-bf-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: stretch;
+  }
+  #cbds-book-select {
+    flex: 1 1 220px;
+    min-width: 0;
+    background: #070D19;
+    color: #F8FAFC;
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+  }
+  #cbds-book-select:focus {
+    border-color: #D4AF37;
+    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.22);
+  }
+  #cbds-book-select optgroup {
+    background: #0B1222;
+    color: #F5DF9A;
+    font-weight: 700;
+  }
+  #cbds-book-select option {
+    background: #070D19;
+    color: #E2E8F0;
+    font-weight: 500;
+  }
+  .cbds-vault-btn {
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.08));
+    color: #F5DF9A;
+    border: 1px solid rgba(212, 175, 55, 0.55);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+  }
+  .cbds-vault-btn:hover {
+    background: rgba(212, 175, 55, 0.28);
+    border-color: #F5DF9A;
+  }
+  #cbds-active-book-pill {
+    display: none;
+    margin-top: 9px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    color: #BAE6FD;
+    font-size: 12px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  #cbds-active-book-pill.is-visible {
+    display: flex;
+  }
+  .cbds-clear-pill-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: #F8FAFC;
+    border: none;
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  /* Vault Modal */
+  #cbds-vault-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(2, 6, 15, 0.84);
+    backdrop-filter: blur(8px);
+    padding: 16px;
+    align-items: center;
+    justify-content: center;
+  }
+  #cbds-vault-modal.is-open {
+    display: flex;
+  }
+  .cbds-vault-card {
+    width: 100%;
+    max-width: 780px;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    background: #070D19;
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  }
+  .cbds-vault-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: linear-gradient(135deg, #0B1325, #070D19);
+  }
+  .cbds-vault-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #F5DF9A;
+    letter-spacing: 0.03em;
+  }
+  .cbds-vault-sub {
+    margin: 3px 0 0 0;
+    font-size: 12px;
+    color: #94A3B8;
+  }
+  .cbds-vault-close {
+    background: rgba(255, 255, 255, 0.08);
+    color: #E2E8F0;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .cbds-vault-controls {
+    padding: 12px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #cbds-vault-search {
+    width: 100%;
+    box-sizing: border-box;
+    background: #0D1628;
+    color: #F8FAFC;
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    outline: none;
+  }
+  .cbds-vault-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cbds-vault-tab {
+    background: rgba(255, 255, 255, 0.05);
+    color: #CBD5E1;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .cbds-vault-tab.active {
+    background: rgba(212, 175, 55, 0.22);
+    color: #F5DF9A;
+    border-color: #D4AF37;
+  }
+  .cbds-vault-list {
+    padding: 14px 18px 18px 18px;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+  }
+  .cbds-book-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    transition: border-color 0.2s ease;
+  }
+  .cbds-book-card.selected {
+    border-color: #D4AF37;
+    background: rgba(212, 175, 55, 0.09);
+  }
+  .cbds-book-meta {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #38BDF8;
+  }
+  .cbds-book-name {
+    font-size: 14px;
+    font-weight: 800;
+    color: #F8FAFC;
+    line-height: 1.3;
+  }
+  .cbds-book-stats {
+    font-size: 11px;
+    color: #94A3B8;
+  }
+  .cbds-book-pick-btn {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    background: rgba(212, 175, 55, 0.14);
+    color: #F5DF9A;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .cbds-book-pick-btn:hover {
+    background: rgba(212, 175, 55, 0.28);
+  }
+</style>
+
+<script>
+(function () {
+  const DEFAULT_API = "https" + "://" + "conqueringbds.pythonanywhere" + ".com";
+  const YEAR_NAMES = {
+    1: "1st Year BDS",
+    2: "2nd Year BDS",
+    3: "3rd Year BDS",
+    4: "Final (4th) Year BDS"
+  };
+
+  let allBooks = [];
+  let selectedBookId = "";
+  let vaultYearFilter = "all";
+  let yearSelectEl = null;
+  let subjectSelectEl = null;
+
+  window.__cbdsSelectedBookId = "";
+
+  function getApiBase() {
+    let url = DEFAULT_API;
+    try {
+      if (typeof state !== "undefined" && state.backendUrl && state.backendUrl.trim()) {
+        url = state.backendUrl.trim();
+      } else {
+        const saved = localStorage.getItem("cbds_backend_url");
+        if (saved && saved.trim().startsWith("http")) url = saved.trim();
+      }
+    } catch (e) {}
+    return url.replace(/\/+$/, "");
+  }
+
+  function esc(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function notify(msg) {
+    if (typeof showToast === "function") showToast(msg);
+  }
+
+  // 1. Intercept outgoing Oracle POST requests to automatically attach book_id
+  if (!window.__cbdsFetchHooked) {
+    window.__cbdsFetchHooked = true;
+    const origFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      try {
+        const urlStr = typeof input === "string" ? input : (input && input.url) || "";
+        const method = ((init && init.method) || "GET").toUpperCase();
+        const apiBase = getApiBase();
+        const isBackendPost =
+          method === "POST" &&
+          (urlStr.includes("pythonanywhere") || (apiBase && urlStr.startsWith(apiBase)));
+
+        if (isBackendPost && init && typeof init.body === "string") {
+          const payload = JSON.parse(init.body);
+          if (payload._explicit_book_lock) {
+            delete payload._explicit_book_lock;
+            if (payload.book_id) {
+              const chosen = allBooks.find((b) => b.book_id === payload.book_id);
+              if (chosen) {
+                payload.year = String(chosen.year);
+                payload.subject = chosen.subject;
+              }
+            }
+          } else if (selectedBookId) {
+            payload.book_id = selectedBookId;
+            const chosen = allBooks.find((b) => b.book_id === selectedBookId);
+            if (chosen) {
+              payload.year = String(chosen.year);
+              payload.subject = chosen.subject;
+            }
+          } else {
+            payload.book_id = "";
+          }
+          init = Object.assign({}, init, { body: JSON.stringify(payload) });
+        }
+      } catch (err) {
+        // Leave request untouched on parse error
+      }
+      return origFetch(input, init);
+    };
+  }
+
+  function detectExistingControls() {
+    const selects = Array.from(document.querySelectorAll("select"));
+    for (const sel of selects) {
+      if (sel.id === "cbds-book-select") continue;
+      const txt = (sel.id + " " + sel.name + " " + sel.innerText).toLowerCase();
+      if (!yearSelectEl && (txt.includes("1st year") || txt.includes("year 1") || txt.includes("all years"))) {
+        yearSelectEl = sel;
+      } else if (!subjectSelectEl && (txt.includes("all subjects") || txt.includes("oral pathology") || txt.includes("anatomy"))) {
+        subjectSelectEl = sel;
+      }
+    }
+  }
+
+  function getSelectedYearNum() {
+    if (!yearSelectEl) return null;
+    const val = String(yearSelectEl.value || "").toLowerCase();
+    if (!val || val.includes("all")) return null;
+    const m = val.match(/[1-4]/);
+    return m ? parseInt(m[0], 10) : null;
+  }
+
+  function getSelectedSubjectText() {
+    if (!subjectSelectEl) return "";
+    const val = String(subjectSelectEl.value || "").trim();
+    if (!val || val.toLowerCase().includes("all")) return "";
+    const opt = subjectSelectEl.options[subjectSelectEl.selectedIndex];
+    return opt ? opt.textContent.trim() : val;
+  }
+
+  const SUBJECT_MATCH_GROUPS = [
+    { key: ["public health", "community"], bookKeys: ["public health", "community", "preventive and community"] },
+    { key: ["pediatric", "pedodont"], bookKeys: ["pediatric", "pedodont", "paedodont"] },
+    { key: ["conservative", "endodont"], bookKeys: ["conservative", "operative", "endodont", "cons"] },
+    { key: ["prosthodont", "crown and bridge"], bookKeys: ["prosthodont", "prostho", "crown", "complete denture", "partial denture"] },
+    { key: ["maxillofacial", "oral surgery"], bookKeys: ["maxillofacial", "oral surgery", "exodontia", "local anesthesia"] },
+    { key: ["oral medicine", "radiology"], bookKeys: ["oral medicine", "radiology", "radiography"] },
+    { key: ["periodont"], bookKeys: ["periodont", "perio"] },
+    { key: ["orthodont", "dentofacial"], bookKeys: ["orthodont", "ortho", "dentofacial"] },
+    { key: ["oral pathology", "oral microbiology"], bookKeys: ["oral path", "oral micro"] },
+    { key: ["general medicine"], bookKeys: ["general medicine", "medicine"], exclude: ["oral medicine"] },
+    { key: ["general surgery"], bookKeys: ["general surgery", "surgery"], exclude: ["oral", "maxillofacial"] },
+    { key: ["general pathology", "microbiology"], bookKeys: ["general path", "pathology", "microbiology"], exclude: ["oral"] },
+    { key: ["pharmacology"], bookKeys: ["pharmacology", "pharma"] },
+    { key: ["dental materials"], bookKeys: ["dental material", "biomaterial", "materials"] },
+    { key: ["pre-clinical", "preclinical"], bookKeys: ["pre-clinical", "preclinical", "operative", "conservative", "prostho"] },
+    { key: ["dental anatomy", "oral histology"], bookKeys: ["dental anatomy", "oral histology", "tooth morphology", "histology"] },
+    { key: ["physiology", "biochemistry"], bookKeys: ["physiology", "biochem"] },
+    { key: ["human anatomy"], bookKeys: ["anatomy"], exclude: ["dental anatomy"] }
+  ];
+
+  function subjectsLooselyMatch(selectedSub, bookSub) {
+    const sel = String(selectedSub || "").toLowerCase().trim();
+    const bk = String(bookSub || "").toLowerCase().trim();
+    if (!sel || !bk) return true;
+    if (sel === bk) return true;
+
+    for (const grp of SUBJECT_MATCH_GROUPS) {
+      if (grp.key.some((k) => sel.includes(k))) {
+        if (grp.exclude && grp.exclude.some((ex) => bk.includes(ex))) return false;
+        return grp.bookKeys.some((bkKey) => bk.includes(bkKey));
+      }
+    }
+
+    const stopWords = new Set([
+      "and", "the", "for", "with", "general", "dental", "oral", "bds",
+      "dentistry", "science", "sciences", "clinical", "pre"
+    ]);
+    const clean = (s) =>
+      s.replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length > 2 && !stopWords.has(w));
+    const a = clean(sel);
+    const b = clean(bk);
+    if (!a.length || !b.length) return false;
+    return a.some((w) => b.some((bw) => bw.includes(w) || w.includes(bw)));
+  }
+
+  function getFilteredBooksForDropdown() {
+    const yr = getSelectedYearNum();
+    const sub = getSelectedSubjectText();
+
+    let list = allBooks.slice();
+    if (yr) list = list.filter((b) => Number(b.year) === yr);
+    if (sub) {
+      const subMatched = list.filter((b) => subjectsLooselyMatch(sub, b.subject));
+      if (subMatched.length > 0) list = subMatched;
+    }
+    return list;
+  }
+
+  function renderBookDropdown() {
+    const sel = document.getElementById("cbds-book-select");
+    const countEl = document.getElementById("cbds-bf-count");
+    if (!sel) return;
+
+    const list = getFilteredBooksForDropdown();
+    if (countEl) {
+      countEl.textContent = allBooks.length
+        ? `${list.length} of ${allBooks.length} textbooks`
+        : "Loading textbooks...";
+    }
+
+    const byYear = { 1: [], 2: [], 3: [], 4: [] };
+    list.forEach((b) => {
+      if (byYear[b.year]) byYear[b.year].push(b);
+    });
+
+    let html = `<option value="">All Indexed Textbooks (${list.length} Books)</option>`;
+    [1, 2, 3, 4].forEach((yr) => {
+      if (!byYear[yr].length) return;
+      html += `<optgroup label="${esc(YEAR_NAMES[yr])}">`;
+      byYear[yr].forEach((b) => {
+        const label = `${b.book_name} — ${b.subject} (${Number(b.total_pages || 0).toLocaleString()}p)`;
+        const selAttr = b.book_id === selectedBookId ? " selected" : "";
+        html += `<option value="${esc(b.book_id)}"${selAttr}>${esc(label)}</option>`;
+      });
+      html += `</optgroup>`;
+    });
+
+    sel.innerHTML = html;
+
+    // Keep active selection if still in full library
+    if (selectedBookId && !list.some((b) => b.book_id === selectedBookId)) {
+      const chosen = allBooks.find((b) => b.book_id === selectedBookId);
+      if (chosen) {
+        const opt = document.createElement("option");
+        opt.value = chosen.book_id;
+        opt.textContent = `[Active] ${chosen.book_name} — ${chosen.subject}`;
+        opt.selected = true;
+        sel.insertBefore(opt, sel.children[1] || null);
+      }
+    }
+    updateActivePill();
+  }
+
+  function updateActivePill() {
+    const pill = document.getElementById("cbds-active-book-pill");
+    const pillTxt = document.getElementById("cbds-active-book-text");
+    if (!pill || !pillTxt) return;
+
+    const chosen = allBooks.find((b) => b.book_id === selectedBookId);
+    if (chosen) {
+      pillTxt.innerHTML = `Strictly searching inside <strong style="color:#F5DF9A;">${esc(chosen.book_name)}</strong> (${esc(chosen.subject)}, Year ${chosen.year})`;
+      pill.classList.add("is-visible");
+    } else {
+      pill.classList.remove("is-visible");
+    }
+  }
+
+  function setSelectedBook(bookId, silent) {
+    selectedBookId = bookId || "";
+    window.__cbdsSelectedBookId = selectedBookId;
+    const chosenObj = allBooks.find((b) => b.book_id === selectedBookId) || null;
+    window.__cbdsSelectedBookObj = chosenObj;
+    renderBookDropdown();
+    renderVaultList();
+    window.dispatchEvent(new CustomEvent("cbds:filter-change"));
+    if (!silent) {
+      notify(chosenObj ? `Locked search to ${chosenObj.book_name}` : "Searching across all indexed textbooks");
+    }
+  }
+
+  function renderVaultList() {
+    const container = document.getElementById("cbds-vault-list");
+    const sub = document.getElementById("cbds-vault-sub");
+    if (!container) return;
+
+    const q = ((document.getElementById("cbds-vault-search") || {}).value || "").trim().toLowerCase();
+    let list = allBooks.slice();
+    if (vaultYearFilter !== "all") {
+      list = list.filter((b) => String(b.year) === String(vaultYearFilter));
+    }
+    if (q) {
+      list = list.filter(
+        (b) =>
+          (b.book_name || "").toLowerCase().includes(q) ||
+          (b.subject || "").toLowerCase().includes(q)
+      );
+    }
+
+    if (sub) {
+      const totalPages = allBooks.reduce((a, b) => a + Number(b.total_pages || 0), 0);
+      const totalFigs = allBooks.reduce((a, b) => a + Number(b.images_extracted || 0), 0);
+      sub.textContent = `${allBooks.length} Standard Textbooks  •  ${totalPages.toLocaleString()} Pages  •  ${totalFigs.toLocaleString()} Diagrams`;
+    }
+
+    if (!list.length) {
+      container.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#94A3B8;padding:24px;font-size:13px;">No textbooks match your filter.</div>`;
+      return;
+    }
+
+    container.innerHTML = list
+      .map((b) => {
+        const isSel = b.book_id === selectedBookId;
+        return `<div class="cbds-book-card ${isSel ? "selected" : ""}">
+          <div>
+            <div class="cbds-book-meta">Year ${b.year} • ${esc(b.subject)}</div>
+            <div class="cbds-book-name">${esc(b.book_name)}</div>
+            <div class="cbds-book-stats">${Number(b.total_pages || 0).toLocaleString()} pages • ${Number(b.images_extracted || 0).toLocaleString()} figures</div>
+          </div>
+          <button type="button" class="cbds-book-pick-btn" data-book-id="${esc(b.book_id)}">
+            ${isSel ? "✓ Active Filter (Tap to Keep)" : "Search Only This Book"}
+          </button>
+        </div>`;
+      })
+      .join("");
+  }
+
+  function injectBookFilterUI() {
+    if (document.getElementById("cbds-book-filter-wrap")) return;
+    detectExistingControls();
+
+    const wrap = document.createElement("div");
+    wrap.id = "cbds-book-filter-wrap";
+    wrap.innerHTML = `
+      <div class="cbds-bf-top">
+        <span class="cbds-bf-label">&#128218; Textbook Filter</span>
+        <span id="cbds-bf-count" style="font-size:11px;color:#94A3B8;">Loading library...</span>
+      </div>
+      <div class="cbds-bf-row">
+        <select id="cbds-book-select" aria-label="Filter by specific BDS textbook">
+          <option value="">All Indexed Textbooks</option>
+        </select>
+        <button type="button" id="cbds-open-vault-btn" class="cbds-vault-btn">Browse All Books</button>
+      </div>
+      <div id="cbds-active-book-pill">
+        <span id="cbds-active-book-text"></span>
+        <button type="button" id="cbds-clear-book-btn" class="cbds-clear-pill-btn">Clear &times;</button>
+      </div>
+    `;
+
+    // Place cleanly right below the existing Year/Subject selector row, or above the Oracle input
+    const anchorSelect = subjectSelectEl || yearSelectEl;
+    if (anchorSelect && anchorSelect.parentElement && anchorSelect.parentElement.parentElement) {
+      const rowParent = anchorSelect.parentElement.parentElement;
+      rowParent.insertAdjacentElement("afterend", wrap);
+    } else {
+      const searchInput =
+        document.querySelector('input[type="search"], input[id*="query"], input[id*="search"], input[placeholder*="topic" i], input[placeholder*="Ask" i]') ||
+        document.querySelector("main input");
+      if (searchInput && searchInput.parentElement) {
+        searchInput.parentElement.insertAdjacentElement("beforebegin", wrap);
+      } else {
+        document.body.prepend(wrap);
+      }
+    }
+
+    // Create Vault Modal
+    const modal = document.createElement("div");
+    modal.id = "cbds-vault-modal";
+    modal.innerHTML = `
+      <div class="cbds-vault-card" role="dialog" aria-modal="true" aria-label="Indexed BDS Textbook Vault">
+        <div class="cbds-vault-head">
+          <div>
+            <h3 class="cbds-vault-title">CONQUERING BDS — TEXTBOOK VAULT</h3>
+            <p id="cbds-vault-sub" class="cbds-vault-sub">Loading indexed library...</p>
+          </div>
+          <button type="button" id="cbds-vault-close" class="cbds-vault-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="cbds-vault-controls">
+          <input id="cbds-vault-search" type="text" placeholder="Search textbook or subject (e.g., Shafer, Carranza, Chaurasia, Pharmacology)..." />
+          <div class="cbds-vault-tabs">
+            <button type="button" class="cbds-vault-tab active" data-yr="all">All Years</button>
+            <button type="button" class="cbds-vault-tab" data-yr="1">1st Year</button>
+            <button type="button" class="cbds-vault-tab" data-yr="2">2nd Year</button>
+            <button type="button" class="cbds-vault-tab" data-yr="3">3rd Year</button>
+            <button type="button" class="cbds-vault-tab" data-yr="4">Final Year</button>
+          </div>
+        </div>
+        <div id="cbds-vault-list" class="cbds-vault-list"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    // Event bindings
+    document.getElementById("cbds-book-select").addEventListener("change", (e) => {
+      setSelectedBook(e.target.value, false);
+    });
+    document.getElementById("cbds-clear-book-btn").addEventListener("click", () => {
+      setSelectedBook("", false);
+    });
+    document.getElementById("cbds-open-vault-btn").addEventListener("click", () => {
+      modal.classList.add("is-open");
+      renderVaultList();
+    });
+    document.getElementById("cbds-vault-close").addEventListener("click", () => {
+      modal.classList.remove("is-open");
+    });
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("is-open");
+    });
+    document.getElementById("cbds-vault-search").addEventListener("input", renderVaultList);
+    modal.querySelectorAll(".cbds-vault-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        modal.querySelectorAll(".cbds-vault-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        vaultYearFilter = tab.getAttribute("data-yr") || "all";
+        renderVaultList();
+      });
+    });
+    document.getElementById("cbds-vault-list").addEventListener("click", (e) => {
+      const btn = e.target.closest(".cbds-book-pick-btn");
+      if (!btn) return;
+      const bId = btn.getAttribute("data-book-id");
+      setSelectedBook(bId, false);
+      modal.classList.remove("is-open");
+      const queryInput = document.querySelector('input[id*="query"], input[id*="search"], input[placeholder*="Ask" i], input[placeholder*="topic" i]');
+      if (queryInput) {
+        queryInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => queryInput.focus(), 300);
+      }
+    });
+
+    if (yearSelectEl) yearSelectEl.addEventListener("change", renderBookDropdown);
+    if (subjectSelectEl) subjectSelectEl.addEventListener("change", renderBookDropdown);
+  }
+
+  async function loadBooksFromBackend() {
+    try {
+      const res = await fetch(getApiBase() + "/api/books");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      allBooks = Array.isArray(data.books) ? data.books : [];
+      const openBtn = document.getElementById("cbds-open-vault-btn");
+      if (openBtn && allBooks.length) {
+        openBtn.textContent = `Browse ${allBooks.length} Books`;
+      }
+      window.__cbdsAllBooks = allBooks;
+      renderBookDropdown();
+      renderVaultList();
+      window.dispatchEvent(new CustomEvent("cbds:filter-change"));
+    } catch (err) {
+      const countEl = document.getElementById("cbds-bf-count");
+      if (countEl) countEl.textContent = "Backend offline — retry refresh";
+    }
+  }
+
+  function init() {
+    injectBookFilterUI();
+    loadBooksFromBackend();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+<!-- CBDS_BOOK_FILTER_END -->
+
+<!-- CBDS_DYNAMIC_CHIPS_AND_BUNDLE_START -->
+<script>
+(function () {
+  // 1. COMPREHENSIVE HIGH-YIELD TOPIC MAPS (TEXTBOOK -> SUBJECT -> YEAR -> ALL)
+  const TEXTBOOK_HIGH_YIELD = [
+    // 1st Year Textbooks
+    { match: ["chaurasia", "gray", "inderbir", "cunningham", "anatomy"], exclude: ["dental anatomy", "wheeler"], topics: ["Trigeminal Nerve (CN V)", "Temporomandibular Joint (TMJ)", "Parotid Gland", "Muscles of Mastication", "Facial Nerve (CN VII)", "Cavernous Sinus"] },
+    { match: ["sembulingam", "guyton", "ganong", "physiology"], topics: ["Composition & Functions of Saliva", "Coagulation Cascade", "Pain Pathways & Gate Control", "Calcium Homeostasis", "Cardiac Cycle", "Regulation of Respiration"] },
+    { match: ["satyanarayana", "vasudevan", "harper", "biochem"], topics: ["Vitamin D & Calcium Metabolism", "Glycolysis & TCA Cycle", "Collagen Synthesis", "Enzymes & Inhibition", "Acid-Base Balance", "Hemoglobin Structure"] },
+    { match: ["wheeler", "dental anatomy"], topics: ["Permanent Maxillary First Molar", "Permanent Mandibular First Molar", "Maxillary Central Incisor", "Chronology of Tooth Eruption", "Curve of Spee & Occlusion", "Deciduous vs Permanent Teeth"] },
+    { match: ["orban", "ten cate", "tencate", "kumar", "histology"], topics: ["Stages of Tooth Development", "Amelogenesis & Enamel Structure", "Dentinogenesis & Dentinal Tubules", "Pulp-Dentin Complex", "Periodontal Ligament Fibers", "Oral Mucous Membrane"] },
+
+    // 2nd Year Textbooks
+    { match: ["harsh mohan", "robbins", "general pathology"], topics: ["Acute vs Chronic Inflammation", "Wound Healing & Fracture Repair", "Neoplasia & Metastasis", "Thrombosis & Embolism", "Iron Deficiency & Megaloblastic Anemia", "Tuberculosis Granuloma"] },
+    { match: ["ananthanarayan", "sastry", "microbiology"], exclude: ["oral pathology"], topics: ["Autoclave & Sterilization", "Hypersensitivity Reactions", "Streptococcus mutans & Biofilm", "Hepatitis B Virus", "HIV & Universal Precautions", "Staphylococcus aureus"] },
+    { match: ["tripathi", "shanbhag", "pharma"], topics: ["Local Anesthetics Mechanism & Toxicity", "NSAIDs & COX-2 Inhibitors", "Beta-Lactam Antibiotics", "Corticosteroids", "Heparin & Warfarin Anticoagulants", "Adrenaline & Medical Emergencies"] },
+    { match: ["phillips", "anusavice", "manappallil", "dental materials"], topics: ["Glass Ionomer Cement (GIC)", "Composite Resins & Dentin Bonding", "Dental Amalgam", "Alginate & Elastomeric Impressions", "Gypsum Products", "Casting Alloys & Investment Materials"] },
+    { match: ["sturdevant"], year: 2, topics: ["G.V. Black's Classification of Dental Caries", "Principles of Cavity Preparation", "Class II Amalgam Cavity Preparation", "Matrices, Retainers & Wedges", "Hand Cutting Instruments & Formula", "Pulp Protection (Liners & Bases)"] },
+    { match: ["sturdevant"], topics: ["Class II Amalgam & Composite Preparation", "Dentin Bonding Systems & Smear Layer", "Pin-Retained Amalgam Restorations", "Direct Composite Restorations", "Cast Gold Inlay & Onlay", "Dental Caries Diagnosis & Management"] },
+    { match: ["zarb", "boucher", "rangarajan", "nallaswamy"], year: 2, topics: ["Anatomical Landmarks of Edentulous Arches", "Primary & Secondary Impressions", "Jaw Relations & Vertical Dimension", "Articulators & Facebow", "Complete Denture Teeth Arrangement", "Flasking, Packing & Curing"] },
+    { match: ["zarb", "boucher", "rangarajan", "nallaswamy"], topics: ["Retention, Stability & Support in CD", "Posterior Palatal Seal (PPS)", "Border Molding & Impression Techniques", "Balanced Occlusion", "Denture Stomatitis & Relining", "Overdentures & Dental Implants"] },
+
+    // 3rd Year Textbooks
+    { match: ["davidson", "alagappan", "harrison", "medicine"], exclude: ["oral medicine"], topics: ["Infective Endocarditis Prophylaxis", "Diabetes Mellitus & Dental Management", "Hypertension & Hypertensive Crisis", "Congestive Heart Failure", "Bronchial Asthma & COPD", "Hemophilia & Bleeding Disorders"] },
+    { match: ["s. das", "das", "bailey", "srb", "general surgery"], exclude: ["oral surgery", "maxillofacial"], topics: ["Classification of Ulcers & Cysts", "Hemorrhage & Shock Management", "Wound Healing & Suturing", "Pleomorphic Adenoma of Parotid", "Cervical Lymphadenopathy", "Tracheostomy & Airway Management"] },
+    { match: ["shafer", "neville", "purkait", "regezi", "oral path"], topics: ["Ameloblastoma", "Odontogenic Keratocyst (OKC)", "Oral Submucous Fibrosis (OSMF)", "Oral Squamous Cell Carcinoma", "Oral Lichen Planus", "Dentigerous Cyst & Radicular Cyst"] },
+
+    // 4th Year Textbooks
+    { match: ["burket", "white", "pharoah", "ongole", "ghom", "radiology", "oral medicine"], topics: ["Oral Lichen Planus", "Pemphigus Vulgaris & Pemphigoid", "Recurrent Aphthous Stomatitis", "Bisecting Angle vs Paralleling Technique", "OPG & CBCT in Dentistry", "SLOB Rule & Radiation Hazards"] },
+    { match: ["malamed"], topics: ["Inferior Alveolar Nerve Block (IANB)", "Posterior Superior Alveolar Nerve Block", "Gow-Gates & Vazirani-Akinosi Blocks", "Local Anesthetic Complications", "Vasoconstrictors & Maximum Dose", "Pain Control in Medically Compromised"] },
+    { match: ["neelima", "malik", "peterson", "balaji", "maxillofacial", "oral surgery"], topics: ["Inferior Alveolar Nerve Block", "Winter's & Pell-Gregory Impaction", "Le Fort I, II & III Fractures", "Ludwig's Angina & Space Infections", "Dry Socket (Alveolar Osteitis)", "Mandibular Fractures & ORIF"] },
+    { match: ["mccracken"], topics: ["Kennedy's Classification & Applegate's Rules", "Major & Minor Connectors", "Direct & Indirect Retainers", "Dental Surveyor & Path of Insertion", "RPI System", "Altered Cast Technique"] },
+    { match: ["shillingburg", "rosenstiel"], topics: ["Principles of Tooth Preparation in FPD", "Finish Lines & Margin Designs", "Pontic Designs", "Ante's Law & Abutment Selection", "Gingival Retraction & Impressions", "Luting Cements & Failures in FPD"] },
+    { match: ["grossman", "cohen", "ingle", "gopikrishna", "endodont"], topics: ["Access Cavity Preparation", "Working Length Determination", "Root Canal Irrigants (NaOCl & EDTA)", "Obturation Techniques & Sealers", "Endodontic Flare-Up & Retreatment", "Apexification & Apexogenesis (MTA)"] },
+    { match: ["carranza", "newman", "lindhe", "periodont"], topics: ["2017 AAP Periodontal Classification", "Periodontal Pocket Pathogenesis", "Gingival Enlargement", "Acute Necrotizing Ulcerative Gingivitis", "Periodontal Flap Surgery", "Guided Tissue Regeneration (GTR)"] },
+    { match: ["proffit", "bhalajhi", "graber", "orthodont"], topics: ["Angle's Classification of Malocclusion", "Steiner's Cephalometric Analysis", "Anchorage in Orthodontics", "Rapid Maxillary Expansion (RME)", "Biology of Tooth Movement", "Retention & Relapse"] },
+    { match: ["tandon", "mcdonald", "avery", "marwah", "pediatric", "pedodont"], topics: ["Early Childhood Caries (ECC)", "Pulpotomy vs Pulpectomy", "Space Maintainers & Regainers", "Frankl's Behavior Rating Scale", "Stainless Steel Crowns", "Ellis Classification of Tooth Trauma"] },
+    { match: ["soben", "peter", "hiremath", "public health", "community"], topics: ["DMFT & OHI-S Indices", "Water Fluoridation & Mechanism", "Levels of Prevention", "Epidemiological Study Designs", "Dental Auxiliaries", "Biostatistics & Sampling Methods"] }
+  ];
+
+  const SUBJECT_HIGH_YIELD = {
+    anatomy: ["Trigeminal Nerve (CN V)", "Temporomandibular Joint (TMJ)", "Muscles of Mastication", "Parotid Gland", "Facial Artery & Nerve", "Cavernous Sinus"],
+    physiology_biochem: ["Composition & Functions of Saliva", "Calcium & Phosphate Homeostasis", "Coagulation Cascade", "Pain Pathways", "Vitamin D Metabolism", "Acid-Base Balance"],
+    dadh: ["Stages of Tooth Development", "Amelogenesis & Enamel Structure", "Dentinogenesis & Dentinal Tubules", "Chronology of Tooth Eruption", "Pulp-Dentin Complex", "Permanent Maxillary First Molar"],
+    path_micro: ["Acute vs Chronic Inflammation", "Wound Healing & Fracture Repair", "Neoplasia & Metastasis", "Autoclave & Sterilization", "Hypersensitivity Reactions", "Streptococcus mutans & Biofilm"],
+    pharma: ["Local Anesthetics Mechanism", "NSAIDs & COX-2 Inhibitors", "Prophylactic Antibiotics in Dentistry", "Beta-Lactam Antibiotics", "Corticosteroids", "Medical Emergencies in Dental Chair"],
+    dental_materials: ["Glass Ionomer Cement (GIC)", "Composite Resins & Bonding", "Alginate & Elastomeric Impressions", "Dental Amalgam", "Gypsum Products", "Casting Alloys"],
+    preclinical: ["G.V. Black's Classification of Dental Caries", "Principles of Cavity Preparation", "Class II Amalgam Cavity Preparation", "Jaw Relations & Articulators", "Anatomical Landmarks of Edentulous Arches", "Teeth Arrangement in CD"],
+    gen_medicine: ["Infective Endocarditis Prophylaxis", "Diabetes Mellitus & Dental Management", "Hypertension & Syncope", "Congestive Heart Failure", "Hepatitis B & HIV Precautions", "Bleeding Disorders & Hemophilia"],
+    gen_surgery: ["Classification of Ulcers & Cysts", "Hemorrhage & Shock Management", "Neck Swellings & Lymphadenopathy", "Salivary Gland Tumors", "Tracheostomy & Airway", "Wound Healing & Suturing"],
+    oral_path: ["Ameloblastoma", "Odontogenic Keratocyst (OKC)", "Oral Submucous Fibrosis (OSMF)", "Oral Squamous Cell Carcinoma", "Oral Lichen Planus", "Dentigerous Cyst"],
+    omr: ["Oral Lichen Planus", "Pemphigus Vulgaris", "IOPA & OPG Principles", "CBCT in Dentistry", "SLOB Rule", "Differential Diagnosis of Radiolucencies"],
+    omfs: ["Inferior Alveolar Nerve Block", "Winter's & Pell-Gregory Impaction", "Le Fort Fractures", "Ludwig's Angina", "Dry Socket (Alveolar Osteitis)", "Mandibular Fractures"],
+    prostho: ["Kennedy's Classification of Partially Edentulous Arches", "Retention & Stability in CD", "Posterior Palatal Seal (PPS)", "FPD Tooth Preparation", "Major & Minor Connectors", "Osseointegration in Implants"],
+    cons_endo: ["G.V. Black's Classification of Dental Caries", "Access Cavity Preparation", "Working Length Determination", "Root Canal Irrigants & Obturation", "Dentin Bonding Systems", "Class II Cavity Preparation"],
+    perio: ["2017 AAP Periodontal Classification", "Periodontal Pocket & Bone Loss", "Gingival Enlargement", "ANUG", "Periodontal Flap Surgery", "Guided Tissue Regeneration (GTR)"],
+    ortho: ["Angle's Classification of Malocclusion", "Cephalometric Landmarks (Steiner's)", "Anchorage in Orthodontics", "Rapid Maxillary Expansion (RME)", "Biology of Tooth Movement", "Retention & Relapse"],
+    pedo: ["Early Childhood Caries (ECC)", "Pulpotomy vs Pulpectomy", "Space Maintainers", "Frankl's Behavior Rating Scale", "Stainless Steel Crowns", "Traumatic Dental Injuries"],
+    phd: ["DMFT & OHI-S Indices", "Water Fluoridation & Mechanism", "Levels of Prevention", "Epidemiological Study Designs", "Dental Auxiliaries", "Biostatistics & Study Designs"]
+  };
+
+  const YEAR_HIGH_YIELD = {
+    "1": ["Trigeminal Nerve (CN V)", "Stages of Tooth Development", "Temporomandibular Joint (TMJ)", "Composition & Functions of Saliva", "Amelogenesis & Enamel Structure", "Calcium & Phosphate Homeostasis"],
+    "2": ["Glass Ionomer Cement (GIC)", "Local Anesthetics Mechanism", "Wound Healing & Fracture Repair", "G.V. Black's Classification of Dental Caries", "Autoclave & Sterilization", "Composite Resins & Bonding"],
+    "3": ["Ameloblastoma", "Odontogenic Keratocyst (OKC)", "Infective Endocarditis Prophylaxis", "Oral Submucous Fibrosis (OSMF)", "Hemorrhage & Shock Management", "Oral Squamous Cell Carcinoma"],
+    "4": ["Inferior Alveolar Nerve Block", "Kennedy's Classification of Partially Edentulous Arches", "2017 AAP Periodontal Classification", "Access Cavity Preparation", "Angle's Classification of Malocclusion", "DMFT & OHI-S Indices"],
+    all: ["Ameloblastoma", "G.V. Black's Classification of Dental Caries", "Inferior Alveolar Nerve Block", "Kennedy's Classification of Partially Edentulous Arches", "Infective Endocarditis Prophylaxis", "Glass Ionomer Cement (GIC)"]
+  };
+
+  const MODE_LABELS = {
+    concept: "Concept Deep-Dive",
+    exam: "LAQ / SAQ Exam",
+    viva: "Clinical & Viva",
+    mcq: "MCQ Drill",
+    images: "Textbook Figures"
+  };
+
+  // 2. BUNDLE STATE
+  let bundleQueue = [];
+  let multiSelectMode = false;
+  let isBuildingPdf = false;
+  let cancelRequested = false;
+
+  window.__cbdsMultiSelectMode = false;
+
+  function escHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function notify(msg) {
+    if (typeof showToast === "function") showToast(msg);
+  }
+
+  function getActiveFilterSnapshot() {
+    const yrEl = document.getElementById("select-year");
+    const subEl = document.getElementById("select-subject");
+    const yearVal = yrEl ? yrEl.value : "all";
+    const subjectId = subEl ? subEl.value : "all";
+    const subjectName =
+      subEl && subjectId !== "all" && subEl.options[subEl.selectedIndex]
+        ? subEl.options[subEl.selectedIndex].textContent.trim()
+        : "";
+    const bookObj = window.__cbdsSelectedBookObj || null;
+
+    if (bookObj) {
+      return {
+        year: String(bookObj.year),
+        subjectId: subjectId,
+        subjectName: bookObj.subject,
+        bookId: bookObj.book_id,
+        bookName: bookObj.book_name,
+        scopeBadge: bookObj.book_name
+      };
+    }
+
+    const yrLabel =
+      yearVal === "all"
+        ? "All Years"
+        : (typeof BDS_CURRICULUM !== "undefined" && BDS_CURRICULUM[yearVal]
+            ? BDS_CURRICULUM[yearVal].label
+            : `Year ${yearVal}`);
+
+    return {
+      year: yearVal,
+      subjectId: subjectId,
+      subjectName: subjectName,
+      bookId: "",
+      bookName: "",
+      scopeBadge: subjectName || yrLabel
+    };
+  }
+
+  function resolveDynamicChips() {
+    const snap = getActiveFilterSnapshot();
+
+    // Priority 1: Specific Textbook locked
+    if (snap.bookId && snap.bookName) {
+      const hay = `${snap.bookName} ${snap.bookId} ${snap.subjectName}`.toLowerCase();
+      const bookYearNum = parseInt(snap.year, 10) || null;
+      for (const rule of TEXTBOOK_HIGH_YIELD) {
+        if (rule.year && bookYearNum && rule.year !== bookYearNum) continue;
+        if (rule.exclude && rule.exclude.some((ex) => hay.includes(ex))) continue;
+        if (rule.match.some((kw) => hay.includes(kw))) {
+          return {
+            contextLabel: `${snap.bookName} (Year ${snap.year})`,
+            topics: rule.topics
+          };
+        }
+      }
+      // Fallback: match by textbook's subject or year
+      const subLower = (snap.subjectName || "").toLowerCase();
+      for (const [sid, list] of Object.entries(SUBJECT_HIGH_YIELD)) {
+        if (subLower.includes(sid.replace("_", " "))) {
+          return { contextLabel: `${snap.bookName} (${snap.subjectName})`, topics: list };
+        }
+      }
+      return {
+        contextLabel: `${snap.bookName} (Year ${snap.year})`,
+        topics: YEAR_HIGH_YIELD[String(snap.year)] || YEAR_HIGH_YIELD.all
+      };
+    }
+
+    // Priority 2: Specific Subject selected
+    if (snap.subjectId && snap.subjectId !== "all" && SUBJECT_HIGH_YIELD[snap.subjectId]) {
+      return {
+        contextLabel: snap.subjectName || snap.subjectId,
+        topics: SUBJECT_HIGH_YIELD[snap.subjectId]
+      };
+    }
+
+    // Priority 3: Specific BDS Year selected
+    if (snap.year && snap.year !== "all" && YEAR_HIGH_YIELD[snap.year]) {
+      const yrLabel =
+        typeof BDS_CURRICULUM !== "undefined" && BDS_CURRICULUM[snap.year]
+          ? BDS_CURRICULUM[snap.year].label
+          : `Year ${snap.year} BDS`;
+      return {
+        contextLabel: `${yrLabel} High-Yield`,
+        topics: YEAR_HIGH_YIELD[snap.year]
+      };
+    }
+
+    // Priority 4: Default All Years
+    return {
+      contextLabel: "All 4 BDS Years",
+      topics: YEAR_HIGH_YIELD.all
+    };
+  }
+
+  function isTopicQueued(topicName) {
+    const low = String(topicName || "").trim().toLowerCase();
+    return bundleQueue.some((item) => item.topic.toLowerCase() === low);
+  }
+
+  function renderDynamicChips() {
+    const container = document.getElementById("cbds-chips-container");
+    const ctxEl = document.getElementById("cbds-chips-context");
+    if (!container) return;
+
+    const { contextLabel, topics } = resolveDynamicChips();
+    if (ctxEl) ctxEl.textContent = contextLabel;
+
+    container.innerHTML = topics
+      .map((topic) => {
+        const queued = isTopicQueued(topic);
+        const safeTopic = escHtml(topic);
+        if (multiSelectMode) {
+          return `<button
+            type="button"
+            data-chip-topic="${safeTopic}"
+            class="cbds-chip-main inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition ${
+              queued
+                ? "border-gold-400 bg-gold-500/20 text-gold-300 font-semibold shadow-sm shadow-gold-500/15"
+                : "bg-white/[0.04] border-white/15 text-slate-200 hover:border-gold-400/60 hover:text-gold-300"
+            }"
+          >
+            <span class="font-mono text-[11px]">${queued ? "✓" : "+"}</span>
+            <span>${safeTopic}</span>
+          </button>`;
+        }
+        return `<div class="inline-flex items-stretch rounded-lg overflow-hidden border transition ${
+          queued
+            ? "border-gold-400/75 bg-gold-500/15"
+            : "border-white/10 bg-white/[0.04] hover:border-gold-400/55"
+        }">
+          <button
+            type="button"
+            data-chip-topic="${safeTopic}"
+            class="cbds-chip-main text-xs px-2.5 py-1 text-slate-200 hover:text-gold-300 transition"
+            title="Search ${safeTopic}"
+          >${safeTopic}</button>
+          <button
+            type="button"
+            data-chip-toggle="${safeTopic}"
+            class="cbds-chip-plus px-2 py-1 text-xs font-bold border-l border-white/10 transition ${
+              queued
+                ? "bg-gold-500/25 text-gold-300"
+                : "text-clinical-300 hover:bg-gold-500/20 hover:text-gold-300"
+            }"
+            title="${queued ? "Remove from Combined PDF" : "Add to Combined PDF"}"
+          >${queued ? "✓" : "+"}</button>
+        </div>`;
+      })
+      .join("");
+  }
+
+  function addTopicToBundle(topicName, customSnap) {
+    const clean = String(topicName || "").trim();
+    if (!clean) return false;
+    if (isTopicQueued(clean)) return false;
+
+    const snap = customSnap || getActiveFilterSnapshot();
+    bundleQueue.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      topic: clean,
+      year: snap.year,
+      subjectName: snap.subjectName,
+      bookId: snap.bookId,
+      bookName: snap.bookName,
+      scopeBadge: snap.scopeBadge,
+      status: "queued"
+    });
+    return true;
+  }
+
+  function removeTopicFromBundle(topicName) {
+    const low = String(topicName || "").trim().toLowerCase();
+    bundleQueue = bundleQueue.filter((item) => item.topic.toLowerCase() !== low);
+  }
+
+  window.cbdsToggleBundleTopic = function (topicName) {
+    const clean = String(topicName || "").trim();
+    if (!clean) return;
+    if (isTopicQueued(clean)) {
+      removeTopicFromBundle(clean);
+      notify(`Removed "${clean}" from PDF bundle.`);
+    } else {
+      addTopicToBundle(clean);
+      notify(`Added "${clean}" to Combined PDF (${bundleQueue.length} selected).`);
+    }
+    renderBundleTray();
+    renderDynamicChips();
+  };
+
+  function addMultipleFromText(rawText) {
+    const parts = String(rawText || "")
+      .split(/[\n,;]+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (!parts.length) {
+      notify("Type one or more topics separated by commas.");
+      return 0;
+    }
+    let added = 0;
+    parts.forEach((p) => {
+      if (addTopicToBundle(p)) added++;
+    });
+    if (added > 0) {
+      renderBundleTray();
+      renderDynamicChips();
+      notify(`Added ${added} topic${added > 1 ? "s" : ""} to Combined PDF bundle!`);
+    } else {
+      notify("Topic(s) already in your Combined PDF bundle.");
+    }
+    return added;
+  }
+
+  function renderBundleTray() {
+    const listEl = document.getElementById("cbds-bundle-list");
+    const countEl = document.getElementById("cbds-bundle-count");
+    const clearBtn = document.getElementById("cbds-bundle-clear");
+    const dlBtn = document.getElementById("cbds-bundle-download-btn");
+    const tray = document.getElementById("cbds-bundle-tray");
+    if (!listEl || !countEl || !dlBtn) return;
+
+    const n = bundleQueue.length;
+    countEl.textContent = `${n} selected`;
+
+    if (tray) {
+      tray.classList.toggle("border-gold-400/65", n > 0);
+      tray.classList.toggle("border-gold-500/30", n === 0);
+    }
+
+    if (clearBtn) clearBtn.classList.toggle("hidden", n === 0 || isBuildingPdf);
+    dlBtn.disabled = n === 0 || isBuildingPdf;
+    if (!isBuildingPdf) {
+      dlBtn.innerHTML =
+        n > 0
+          ? `<span>&#11015;</span><span>Download Combined PDF (${n} ${n === 1 ? "Topic" : "Topics"})</span>`
+          : `<span>&#11015;</span><span>Download Combined PDF</span>`;
+    }
+
+    if (n === 0) {
+      listEl.innerHTML =
+        '<p class="text-[11px] text-slate-400">Tap <strong class="text-gold-300">+</strong> on any High-Yield chip, switch on <strong class="text-clinical-300">Multi-Select</strong>, or type topics above to combine multiple chapters into one downloadable PDF.</p>';
+      return;
+    }
+
+    const modeVal = typeof state !== "undefined" ? state.selectedMode : "concept";
+    listEl.innerHTML = bundleQueue
+      .map((item, idx) => {
+        const cacheKey = [
+          String(item.year || "all").toLowerCase(),
+          String(item.subjectName || "").toLowerCase(),
+          String(item.bookId || "").toLowerCase(),
+          String(modeVal).toLowerCase(),
+          item.topic.toLowerCase()
+        ].join("|");
+        const isCached = Boolean(window.__cbdsSessionCache && window.__cbdsSessionCache[cacheKey]);
+
+        let statusDot = isCached
+          ? '<span class="text-[10px] font-mono text-emerald-300">Ready</span>'
+          : '<span class="text-[10px] font-mono text-slate-400">Queued</span>';
+        if (item.status === "fetching") {
+          statusDot = '<span class="text-[10px] font-mono text-clinical-300 animate-pulse">Fetching...</span>';
+        } else if (item.status === "done") {
+          statusDot = '<span class="text-[10px] font-mono text-emerald-300">Done ✓</span>';
+        }
+
+        return `<div class="inline-flex items-center gap-2 rounded-xl bg-midnight/95 border border-gold-500/35 px-3 py-1.5 text-xs max-w-full">
+          <span class="font-mono text-[10px] text-gold-400">${idx + 1}.</span>
+          <span class="font-semibold text-white truncate max-w-[170px] sm:max-w-[230px]" title="${escHtml(item.topic)}">${escHtml(item.topic)}</span>
+          <span class="hidden sm:inline text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-clinical-300 truncate max-w-[120px]">${escHtml(item.scopeBadge || "All")}</span>
+          ${statusDot}
+          ${
+            !isBuildingPdf
+              ? `<button type="button" data-bundle-remove="${escHtml(item.id)}" class="text-slate-400 hover:text-rose-400 font-bold pl-1" title="Remove">&times;</button>`
+              : ""
+          }
+        </div>`;
+      })
+      .join("");
+  }
+
+  function setProgress(text, pct) {
+    const wrap = document.getElementById("cbds-bundle-progress-wrap");
+    const txt = document.getElementById("cbds-bundle-progress-text");
+    const pctEl = document.getElementById("cbds-bundle-progress-pct");
+    const bar = document.getElementById("cbds-bundle-progress-bar");
+    if (!wrap) return;
+    wrap.classList.remove("hidden");
+    if (txt) txt.textContent = text;
+    if (pctEl) pctEl.textContent = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  }
+
+  async function runCombinedPdfBuild() {
+    if (isBuildingPdf || bundleQueue.length === 0) return;
+
+    isBuildingPdf = true;
+    cancelRequested = false;
+
+    const dlBtn = document.getElementById("cbds-bundle-download-btn");
+    const cancelBtn = document.getElementById("cbds-bundle-cancel-btn");
+    const modeKey = typeof state !== "undefined" ? state.selectedMode : "concept";
+
+    if (dlBtn) {
+      dlBtn.disabled = true;
+      dlBtn.innerHTML = "<span>Building Combined PDF...</span>";
+    }
+    if (cancelBtn) cancelBtn.classList.remove("hidden");
+
+    bundleQueue.forEach((item) => (item.status = "queued"));
+    renderBundleTray();
+
+    const fetchedEntries = [];
+    try {
+      for (let i = 0; i < bundleQueue.length; i++) {
+        if (cancelRequested) {
+          notify("Combined PDF build cancelled.");
+          return;
+        }
+        const item = bundleQueue[i];
+        item.status = "fetching";
+        renderBundleTray();
+
+        const pct = Math.round((i / bundleQueue.length) * 70);
+        setProgress(`Fetching topic ${i + 1} of ${bundleQueue.length}: ${item.topic}...`, pct);
+
+        const data = await window.cbdsFetchTopicData(item.topic, {
+          year: item.year,
+          subject: item.subjectName,
+          bookId: item.bookId,
+          mode: modeKey,
+          explicitBookLock: true,
+          silentErrors: true
+        });
+
+        if (cancelRequested) {
+          notify("Combined PDF build cancelled.");
+          return;
+        }
+
+        if (data && data.title) {
+          fetchedEntries.push({ item, data });
+          item.status = "done";
+        } else {
+          item.status = "queued";
+        }
+        renderBundleTray();
+      }
+
+      if (!fetchedEntries.length) {
+        notify("Could not retrieve topic notes. Please check your connection.");
+        return;
+      }
+
+      const includeFigures = Boolean((document.getElementById("cbds-opt-figures") || {}).checked);
+      const includeViva = Boolean((document.getElementById("cbds-opt-viva") || {}).checked);
+      const includeMcqs = Boolean((document.getElementById("cbds-opt-mcqs") || {}).checked);
+
+      await window.cbdsGenerateCombinedPdf(
+        fetchedEntries,
+        {
+          includeFigures,
+          includeViva,
+          includeMcqs,
+          modeLabel: MODE_LABELS[modeKey] || "Textbook Notes"
+        },
+        (msg, pct) => setProgress(msg, pct)
+      );
+    } catch (err) {
+      console.error("Combined PDF failed:", err);
+      notify("Combined PDF generation failed - please try again.");
+    } finally {
+      isBuildingPdf = false;
+      cancelRequested = false;
+      if (cancelBtn) cancelBtn.classList.add("hidden");
+      renderBundleTray();
+      setTimeout(() => {
+        const wrap = document.getElementById("cbds-bundle-progress-wrap");
+        if (wrap && !isBuildingPdf) wrap.classList.add("hidden");
+      }, 3500);
+    }
+  }
+
+  function wireEvents() {
+    // Dynamic High-Yield Chips clicks
+    const chipsContainer = document.getElementById("cbds-chips-container");
+    if (chipsContainer) {
+      chipsContainer.addEventListener("click", (e) => {
+        const plusBtn = e.target.closest("[data-chip-toggle]");
+        if (plusBtn) {
+          window.cbdsToggleBundleTopic(plusBtn.getAttribute("data-chip-toggle"));
+          return;
+        }
+        const mainBtn = e.target.closest("[data-chip-topic]");
+        if (!mainBtn) return;
+        const topic = mainBtn.getAttribute("data-chip-topic");
+        if (multiSelectMode) {
+          window.cbdsToggleBundleTopic(topic);
+        } else {
+          const inp = document.getElementById("oracle-input");
+          if (inp) inp.value = topic;
+          if (typeof runOracleSearch === "function") runOracleSearch(topic);
+        }
+      });
+    }
+
+    // Multi-Select Mode Toggle
+    const msBtn = document.getElementById("cbds-toggle-multiselect");
+    if (msBtn) {
+      msBtn.addEventListener("click", () => {
+        multiSelectMode = !multiSelectMode;
+        window.__cbdsMultiSelectMode = multiSelectMode;
+        msBtn.textContent = multiSelectMode ? "Multi-Select: ON ✓" : "Multi-Select: OFF";
+        msBtn.className = multiSelectMode
+          ? "text-[11px] font-bold px-2.5 py-1 rounded-lg border border-gold-400 bg-gold-500/20 text-gold-300 shadow-sm transition"
+          : "text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-white/15 bg-white/[0.04] text-slate-300 hover:border-gold-400/60 hover:text-gold-300 transition";
+        renderDynamicChips();
+        notify(
+          multiSelectMode
+            ? "Multi-Select ON: tap High-Yield or Subject chips to build your PDF bundle."
+            : "Multi-Select OFF: tapping chips searches immediately."
+        );
+      });
+    }
+
+    // Queue All Visible Chips
+    const addAllBtn = document.getElementById("cbds-add-all-chips");
+    if (addAllBtn) {
+      addAllBtn.addEventListener("click", () => {
+        const { topics } = resolveDynamicChips();
+        let added = 0;
+        topics.forEach((t) => {
+          if (addTopicToBundle(t)) added++;
+        });
+        renderBundleTray();
+        renderDynamicChips();
+        notify(
+          added > 0
+            ? `Queued ${added} high-yield topic${added > 1 ? "s" : ""} for Combined PDF!`
+            : "All visible high-yield chips are already queued."
+        );
+      });
+    }
+
+    // "+ PDF" button next to Search input
+    const addInputBtn = document.getElementById("btn-add-input-bundle");
+    if (addInputBtn) {
+      addInputBtn.addEventListener("click", () => {
+        const inp = document.getElementById("oracle-input");
+        if (!inp || !inp.value.trim()) {
+          notify("Type a topic in the search box first.");
+          return;
+        }
+        addMultipleFromText(inp.value);
+      });
+    }
+
+    // Bundle Quick-Add input & button
+    const bundleInp = document.getElementById("cbds-bundle-input");
+    const bundleAddBtn = document.getElementById("cbds-bundle-add-btn");
+    if (bundleAddBtn && bundleInp) {
+      bundleAddBtn.addEventListener("click", () => {
+        if (addMultipleFromText(bundleInp.value) > 0) bundleInp.value = "";
+      });
+      bundleInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (addMultipleFromText(bundleInp.value) > 0) bundleInp.value = "";
+        }
+      });
+    }
+
+    // Remove individual topic from bundle
+    const bundleList = document.getElementById("cbds-bundle-list");
+    if (bundleList) {
+      bundleList.addEventListener("click", (e) => {
+        const rem = e.target.closest("[data-bundle-remove]");
+        if (!rem || isBuildingPdf) return;
+        const id = rem.getAttribute("data-bundle-remove");
+        bundleQueue = bundleQueue.filter((x) => x.id !== id);
+        renderBundleTray();
+        renderDynamicChips();
+      });
+    }
+
+    // Clear All
+    const clearBtn = document.getElementById("cbds-bundle-clear");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        if (isBuildingPdf) return;
+        bundleQueue = [];
+        renderBundleTray();
+        renderDynamicChips();
+        notify("Cleared Combined PDF queue.");
+      });
+    }
+
+    // Download Combined PDF & Cancel
+    const dlBtn = document.getElementById("cbds-bundle-download-btn");
+    if (dlBtn) dlBtn.addEventListener("click", runCombinedPdfBuild);
+
+    const cancelBtn = document.getElementById("cbds-bundle-cancel-btn");
+    if (cancelBtn) {
+      cancelBtn.addEventListener("click", () => {
+        cancelRequested = true;
+      });
+    }
+
+    // "+ Add to Combined PDF" button inside rendered Oracle Result card
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("#btn-add-result-bundle");
+      if (!btn) return;
+      const cur = window.__cbdsCurrentResult || (typeof state !== "undefined" ? state.currentResult : null);
+      if (!cur || !cur.title) return;
+      const snap = getActiveFilterSnapshot();
+      const added = addTopicToBundle(cur.title, {
+        year: snap.year,
+        subjectName: cur.subject || snap.subjectName,
+        bookId: cur.book_id && snap.bookId ? cur.book_id : snap.bookId,
+        bookName: snap.bookName || cur.book_name || "",
+        scopeBadge: snap.bookName || cur.subject || snap.scopeBadge
+      });
+      renderBundleTray();
+      renderDynamicChips();
+      notify(added ? `Added "${cur.title}" to Combined PDF bundle!` : `"${cur.title}" is already in your PDF bundle.`);
+    });
+
+    // React whenever Year, Subject, or Textbook filter changes
+    window.addEventListener("cbds:filter-change", () => {
+      renderDynamicChips();
+    });
+  }
+
+  function init() {
+    wireEvents();
+    renderDynamicChips();
+    renderBundleTray();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+<!-- CBDS_DYNAMIC_CHIPS_AND_BUNDLE_END -->
+
+</body>
+</html>
