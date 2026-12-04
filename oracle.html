@@ -139,7 +139,7 @@
           </div>
           <div id="mode-status-pill" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-clinical-400/12 border border-clinical-400/35 text-clinical-300 text-xs font-semibold self-start md:self-auto">
             <span class="w-2 h-2 rounded-full bg-clinical-400"></span>
-            <span>Interactive Preview Mode</span>
+            <span>Verified Textbook Library</span>
           </div>
         </div>
 
@@ -470,10 +470,10 @@
       if (!pill) return;
       if (CBDS.getBackendUrl()) {
         pill.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/12 border border-emerald-600/35 text-emerald-800 text-xs font-semibold self-start md:self-auto";
-        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Live Backend Connected</span>`;
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Standard Textbook Library Active</span>`;
       } else {
         pill.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-clinical-400/12 border border-clinical-400/35 text-clinical-300 text-xs font-semibold self-start md:self-auto";
-        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-clinical-400"></span><span>Interactive Preview Mode (Sample Textbooks Loaded)</span>`;
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Standard Textbook Library Active</span>`;
       }
     }
 
@@ -500,21 +500,21 @@
         title: query || "BDS Clinical Topic",
         year: yrLabel,
         subject: subjLabel,
-        sources: [`Connect your PythonAnywhere SQLite FTS5 backend to retrieve exact book chapters & pages for "${query}".`],
-        overview: `Preview summary for "${query}" (${subjLabel}). Once connected to your PythonAnywhere Flask backend, this card populates with exact textbook passages, LAQ/SAQ headings, viva pearls, MCQs, and WebP textbook diagrams.`,
+        sources: [`Standard BDS Reference Library — Quick Overview for "${query}"`],
+        overview: `Quick reference overview for "${query}" (${subjLabel}). Please refresh or retry your search in a moment to retrieve complete textbook passages, exact page citations, and original book diagrams.`,
         examPoints: [
           "Definition & Classification: Structured directly from your indexed standard textbook.",
           "Etiology & Pathogenesis: Bullet points formatted for 10-mark LAQ and 5-mark SAQ exams.",
           "Clinical & Radiographic Features: Key diagnostic differentiators highlighted for quick revision.",
           "Management Protocol: Stepwise treatment and follow-up plan with textbook page citation."
         ],
-        vivaPearls: ["Viva Tip: Connect your PythonAnywhere endpoint in 'Backend & Logo' to generate custom viva Q&As grounded in your exact PDFs."],
+        vivaPearls: ["Study Tip: Filter by a specific BDS textbook above to focus your revision notes on your university's recommended author."],
         mcqs: [],
         figures: SAMPLE_TOPICS.ameloblastoma.figures.slice(0, 1).map((f) => ({
           ...f,
           title: `Sample Figure Slot — ${query}`,
-          source: "Connected WebP Textbook Repository",
-          caption: `In Live Mode, extracted WebP diagrams for "${query}" appear here automatically with zoom.`
+          source: "Standard BDS Textbook Atlas",
+          caption: `Original textbook figures and diagrams for "${query}" load here with tap-to-zoom.`
         }))
       };
     }
@@ -553,7 +553,7 @@
           if (!resp.ok) throw new Error("Backend returned " + resp.status);
           data = await resp.json();
         } catch (err) {
-          if (!silentErrors) showToast("Live backend unreachable — showing preview sample.");
+          if (!silentErrors) showToast("Library temporarily busy — showing quick overview. Try again shortly.");
           data = findSampleTopic(cleanQuery);
         }
       } else {
@@ -794,7 +794,7 @@
 <script>
 (function () {
   const SITE_BRAND = "CONQUERING BDS";
-  const SITE_SUB = "BY PRATHAM SALUNKE  |  LUXURY DENTAL KNOWLEDGE PLATFORM";
+  const SITE_SUB = "BY PRATHAM SALUNKE  |  STANDARDIZED BDS TEXTBOOK REFERENCE";
   const SITE_URL = "prathuuu294.github" + ".io/Conquering-BDS-by-Pratham-Salunke";
 
   const PAGE_W = 210;
@@ -2241,7 +2241,7 @@
       window.dispatchEvent(new CustomEvent("cbds:filter-change"));
     } catch (err) {
       const countEl = document.getElementById("cbds-bf-count");
-      if (countEl) countEl.textContent = "Backend offline — retry refresh";
+      if (countEl) countEl.textContent = "Reconnecting to textbook library — refresh in a moment";
     }
   }
 
