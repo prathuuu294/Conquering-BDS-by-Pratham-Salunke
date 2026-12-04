@@ -1,6 +1,5 @@
 // =========================================================================
-// CONQUERING BDS — Shared State, Navigation, Modals, Curriculum & PDF Queue
-// Loaded by index.html, oracle.html, and labs.html
+// CONQUERING BDS — Shared Navigation, Bookmarks, Curriculum & PDF Queue
 // =========================================================================
 window.BDS_CURRICULUM = {
   "1": {
@@ -156,15 +155,13 @@ window.BDS_CURRICULUM = {
 };
 
 (function () {
-  const DEFAULT_BACKEND = "https://conqueringbds.pythonanywhere.com";
+  const SERVICE_ENDPOINT = "https://conqueringbds.pythonanywhere.com";
   const STORAGE_KEYS = {
-    backend: "cbds_backend_url",
     bookmarks: "cbds_bookmarks",
     bundle: "cbds_pdf_bundle"
   };
 
   let activePageName = "home";
-  let backendUrl = DEFAULT_BACKEND;
   let bookmarks = [];
   let bundleQueue = [];
 
@@ -179,10 +176,6 @@ window.BDS_CURRICULUM = {
 
   function loadStorage() {
     try {
-      const savedUrl = localStorage.getItem(STORAGE_KEYS.backend);
-      if (savedUrl !== null) {
-        backendUrl = savedUrl.trim().startsWith("https://") ? savedUrl.trim() : "";
-      }
       const savedBm = JSON.parse(localStorage.getItem(STORAGE_KEYS.bookmarks) || "[]");
       if (Array.isArray(savedBm)) bookmarks = savedBm;
 
@@ -193,7 +186,6 @@ window.BDS_CURRICULUM = {
 
   function saveStorage() {
     try {
-      localStorage.setItem(STORAGE_KEYS.backend, backendUrl);
       localStorage.setItem(STORAGE_KEYS.bookmarks, JSON.stringify(bookmarks));
       localStorage.setItem(STORAGE_KEYS.bundle, JSON.stringify(bundleQueue));
     } catch (e) {}
@@ -215,13 +207,6 @@ window.BDS_CURRICULUM = {
 
     const qEl = document.getElementById("nav-pdf-count");
     if (qEl) qEl.textContent = bundleQueue.length;
-
-    const dot = document.getElementById("connection-dot");
-    if (dot) {
-      dot.className = backendUrl
-        ? "w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-900/30"
-        : "w-2 h-2 rounded-full bg-amber-900 ring-2 ring-amber-950/30";
-    }
   }
 
   function isTopicQueued(topicName) {
@@ -269,11 +254,11 @@ window.BDS_CURRICULUM = {
     if (!clean) return false;
     if (isTopicQueued(clean)) {
       removeFromBundleByTopic(clean);
-      showToast(`Removed "${clean}" from Combined PDF queue.`);
+      showToast(`Removed "${clean}" from your PDF study guide.`);
       return false;
     } else {
       addToBundle(clean, snap);
-      showToast(`Added "${clean}" to Combined PDF (${bundleQueue.length} queued).`);
+      showToast(`Added "${clean}" to your Combined PDF (${bundleQueue.length} queued).`);
       return true;
     }
   }
@@ -304,7 +289,7 @@ window.BDS_CURRICULUM = {
     const list = document.getElementById("bookmarks-list");
     if (!list) return;
     if (bookmarks.length === 0) {
-      list.innerHTML = '<p class="text-xs text-[#526077] py-6 text-center">No saved topics yet. Click "Save Topic ☆" on any Oracle answer.</p>';
+      list.innerHTML = '<p class="text-xs text-[#526077] py-6 text-center">No saved topics yet. Tap "Save Topic ☆" on any study guide to keep it handy for revision.</p>';
       return;
     }
     list.innerHTML = bookmarks
@@ -379,6 +364,10 @@ window.BDS_CURRICULUM = {
         ? "mobile-nav-link block py-2.5 px-3 rounded-lg bg-gold-500/15 text-gold-600 font-bold"
         : "mobile-nav-link block py-2.5 px-3 rounded-lg hover:bg-gold-500/10 text-[#0F1C36]";
 
+    const primaryCtaHref = activePageName === "oracle" ? "./labs.html" : "./oracle.html";
+    const primaryCtaDesktop = activePageName === "oracle" ? "Dental Labs" : "Start Studying";
+    const primaryCtaMobile = activePageName === "oracle" ? "Labs" : "Study";
+
     const crestFallbackSvg = `<svg viewBox="0 0 64 64" class="w-9 h-9 hidden" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <circle cx="32" cy="32" r="28" stroke="#C9A24B" stroke-width="2" />
       <circle cx="32" cy="32" r="24.5" stroke="#F8F5EE" stroke-width="1" stroke-opacity="0.8" />
@@ -410,7 +399,7 @@ window.BDS_CURRICULUM = {
             </nav>
 
             <div class="flex items-center gap-2">
-              <a href="./oracle.html#cbds-bundle-tray" class="btn-glass px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5" title="Combined PDF Queue">
+              <a href="./oracle.html#cbds-bundle-tray" class="btn-glass px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5" title="Your Combined PDF Study Queue">
                 <span class="hidden sm:inline">PDF Queue</span>
                 <span class="sm:hidden">PDF</span>
                 <span id="nav-pdf-count" class="px-1.5 py-0.5 rounded-md bg-clinical-400/18 text-clinical-300 font-mono text-[11px] font-bold">0</span>
@@ -422,11 +411,11 @@ window.BDS_CURRICULUM = {
                 <span id="bookmark-count" class="px-1.5 py-0.5 rounded-md bg-gold-500/20 text-gold-600 font-mono text-[11px] font-bold">0</span>
               </button>
 
-              <button id="btn-settings" type="button" class="btn-luxury px-3 sm:px-4 py-2 rounded-xl text-xs tracking-wide flex items-center gap-1.5">
-                <span id="connection-dot" class="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-900/30"></span>
-                <span class="hidden sm:inline">Backend &amp; Logo</span>
-                <span class="sm:hidden">API</span>
-              </button>
+              <a href="${primaryCtaHref}" class="btn-luxury px-3 sm:px-4 py-2 rounded-xl text-xs tracking-wide inline-flex items-center gap-1.5">
+                <span class="hidden sm:inline">${primaryCtaDesktop}</span>
+                <span class="sm:hidden">${primaryCtaMobile}</span>
+                <span>&rarr;</span>
+              </a>
 
               <button id="btn-mobile-menu" type="button" class="md:hidden btn-glass p-2 rounded-xl text-[#0F1C36]" aria-label="Toggle Menu">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -463,7 +452,7 @@ window.BDS_CURRICULUM = {
                   </div>
                 </div>
                 <p class="text-xs text-[#475569] leading-relaxed max-w-sm">
-                  An all-inclusive dental knowledge platform uniting all four years of BDS textbooks, clinical correlations, exam answers, interactive odontogram, and downloadable PDF compendiums.
+                  A comprehensive dental learning sanctuary uniting all four years of standard BDS textbooks, verified citations, exam-ready answers, interactive odontogram labs, and downloadable PDF study guides.
                 </p>
               </div>
 
@@ -471,55 +460,26 @@ window.BDS_CURRICULUM = {
                 <div class="text-xs font-mono font-bold uppercase tracking-wider text-gold-600">Explore Platform</div>
                 <ul class="space-y-1.5 text-xs font-medium text-[#334155]">
                   <li><a href="./index.html#curriculum" class="hover:text-gold-600 transition">All 4 BDS Years Syllabus</a></li>
-                  <li><a href="./oracle.html" class="hover:text-gold-600 transition">BDS Textbook Oracle &amp; PDF Builder</a></li>
+                  <li><a href="./oracle.html" class="hover:text-gold-600 transition">BDS Textbook Oracle &amp; PDF Studio</a></li>
                   <li><a href="./labs.html#odontogram-lab" class="hover:text-gold-600 transition">32-Tooth Interactive Odontogram</a></li>
                   <li><a href="./labs.html#anatomy-lab" class="hover:text-gold-600 transition">Interactive Tooth Explorer</a></li>
                 </ul>
               </div>
 
               <div class="md:col-span-4 space-y-2">
-                <div class="text-xs font-mono font-bold uppercase tracking-wider text-gold-600">Platform Notes</div>
+                <div class="text-xs font-mono font-bold uppercase tracking-wider text-gold-600">Academic Note</div>
                 <p class="text-xs text-[#475569] leading-relaxed">
-                  Built for academic revision and university exam preparation. Always cross-verify clinical protocols and drug dosages with standard textbooks and faculty guidance.
+                  Curated strictly for dental academic study, viva preparation, and clinical revision. Always confirm patient-specific protocols and drug dosages with standard reference texts and clinical faculty.
                 </p>
               </div>
             </div>
 
             <div class="border-t border-[#0F1C36]/10 mt-8 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#526077]">
               <div>&copy; 2026 Conquering BDS by Pratham Salunke. All rights reserved.</div>
-              <div class="font-mono font-medium text-[#334155]">GitHub Pages &bull; PythonAnywhere &bull; SQLite FTS5 &bull; Gemini AI</div>
+              <div class="font-mono font-medium text-[#334155]">Standardized BDS Textbooks &bull; Exact Citations &bull; Interactive Clinical Labs</div>
             </div>
           </div>
         </footer>
-
-        <!-- SHARED SETTINGS MODAL -->
-        <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-[#0F1C36]/45 backdrop-blur-md flex items-center justify-center p-4">
-          <div class="glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-7 border-gold-500/45 bg-[#FAF6EE]/95 space-y-5">
-            <div class="flex items-center justify-between">
-              <h3 class="font-display text-xl font-bold text-[#0F1C36]">Backend &amp; Custom Logo</h3>
-              <button id="close-settings" type="button" class="text-[#526077] hover:text-[#0F1C36] p-1">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <div class="space-y-4 text-sm">
-              <div>
-                <label for="input-backend-url" class="block text-xs font-mono font-bold uppercase tracking-wider text-[#526077] mb-1.5">PythonAnywhere API Endpoint (HTTPS)</label>
-                <input id="input-backend-url" type="url" placeholder="https://conqueringbds.pythonanywhere.com" class="w-full rounded-xl bg-[#FFFDF9] border border-gold-500/35 px-3.5 py-2.5 text-sm text-[#0F1C36] placeholder-slate-400 focus:outline-none focus:border-clinical-400" />
-                <p class="text-[11px] text-[#526077] mt-1.5">Leave blank to stay in Interactive Preview Mode with built-in sample topics.</p>
-              </div>
-              <div>
-                <label for="input-logo-upload" class="block text-xs font-mono font-bold uppercase tracking-wider text-[#526077] mb-1.5">Preview Custom Logo Image</label>
-                <input id="input-logo-upload" type="file" accept="image/*" class="w-full text-xs text-[#26344D] file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:bg-gold-500/20 file:text-gold-600 file:font-bold hover:file:bg-gold-500/30 cursor-pointer" />
-              </div>
-            </div>
-            <div class="flex items-center justify-end gap-2.5 pt-2">
-              <button id="btn-reset-demo" type="button" class="btn-glass px-4 py-2 rounded-xl text-xs font-semibold">Use Preview Mode</button>
-              <button id="btn-save-settings" type="button" class="btn-luxury px-5 py-2 rounded-xl text-xs">Save Settings</button>
-            </div>
-          </div>
-        </div>
 
         <!-- SHARED BOOKMARKS MODAL -->
         <div id="bookmarks-modal" class="hidden fixed inset-0 z-50 bg-[#0F1C36]/45 backdrop-blur-md flex items-center justify-center p-4">
@@ -545,59 +505,6 @@ window.BDS_CURRICULUM = {
     const mobMenu = document.getElementById("mobile-menu");
     if (mobBtn && mobMenu) {
       mobBtn.addEventListener("click", () => mobMenu.classList.toggle("hidden"));
-    }
-
-    const setBtn = document.getElementById("btn-settings");
-    const setModal = document.getElementById("settings-modal");
-    if (setBtn && setModal) {
-      setBtn.addEventListener("click", () => {
-        document.getElementById("input-backend-url").value = backendUrl;
-        setModal.classList.remove("hidden");
-      });
-      document.getElementById("close-settings").addEventListener("click", () => setModal.classList.add("hidden"));
-      setModal.addEventListener("click", (e) => { if (e.target === setModal) setModal.classList.add("hidden"); });
-
-      document.getElementById("btn-reset-demo").addEventListener("click", () => {
-        backendUrl = "";
-        saveStorage();
-        updateHeaderBadges();
-        setModal.classList.add("hidden");
-        window.dispatchEvent(new CustomEvent("cbds:settings-change"));
-        showToast("Switched to Interactive Preview Mode.");
-      });
-
-      document.getElementById("btn-save-settings").addEventListener("click", () => {
-        const val = document.getElementById("input-backend-url").value.trim();
-        if (val && !val.startsWith("https://")) {
-          showToast("Backend URL must start with https://");
-          return;
-        }
-        backendUrl = val;
-        saveStorage();
-        updateHeaderBadges();
-        setModal.classList.add("hidden");
-        window.dispatchEvent(new CustomEvent("cbds:settings-change"));
-        showToast(val ? "Live backend URL saved!" : "Saved in Preview Mode.");
-      });
-
-      document.getElementById("input-logo-upload").addEventListener("change", (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const dataUrl = ev.target.result;
-          ["brand-logo-header", "brand-logo-hero", "brand-logo-footer"].forEach((id) => {
-            const img = document.getElementById(id);
-            if (img) {
-              img.src = dataUrl;
-              img.style.display = "block";
-              if (img.nextElementSibling) img.nextElementSibling.style.display = "none";
-            }
-          });
-          showToast("Custom logo preview applied!");
-        };
-        reader.readAsDataURL(file);
-      });
     }
 
     const bmBtn = document.getElementById("btn-bookmarks");
@@ -638,8 +545,7 @@ window.BDS_CURRICULUM = {
 
   window.CBDS = {
     initPage: injectSharedChrome,
-    getBackendUrl: () => backendUrl,
-    setBackendUrl: (u) => { backendUrl = (u || "").trim(); saveStorage(); updateHeaderBadges(); },
+    getBackendUrl: () => SERVICE_ENDPOINT,
     getBookmarks: () => bookmarks,
     isBookmarked: (title) => bookmarks.some((b) => b.title === title),
     toggleBookmark: (obj) => {
