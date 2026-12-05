@@ -835,13 +835,13 @@
       </svg>`
     }
   };
-  // =========================================================================
-  // 3. STATE & PROCEDURAL 3D TOOTH GEOMETRY ENGINE
+    // =========================================================================
+  // 3. ULTRA-REALISTIC ANATOMICAL & PBR 3D TOOTH ENGINE
   // =========================================================================
   const t3d = {
     toothCode: "U6",
     pathology: "healthy",
-    enamelOpacity: 0.92,
+    enamelOpacity: 0.96,
     dentinOpacity: 1.0,
     sliceLevel: 0,       // 0 (off) to 100 (mid-sagittal cutaway)
     exploded: false,
@@ -853,17 +853,19 @@
     activePinId: null,
 
     // Spherical camera orbit
-    yaw: 0.55,
-    pitch: 0.24,
-    dist: 5.2,
-    targetYaw: 0.55,
-    targetPitch: 0.24,
-    targetDist: 5.2,
+    yaw: 0.52,
+    pitch: 0.22,
+    dist: 4.9,
+    targetYaw: 0.52,
+    targetPitch: 0.22,
+    targetDist: 4.9,
 
-    // 3D scene objects
+    // 3D scene references
     renderer: null,
     scene: null,
     camera: null,
+    envMap: null,
+    textures: null,
     rootGroup: null,
     enamelGroup: null,
     dentinGroup: null,
@@ -883,180 +885,670 @@
       .replace(/"/g, "&quot;");
   }
 
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function smoothstep(e0, e1, x) {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
   function gaussian2D(x, z, cx, cz, sx, sz) {
     const dx = (x - cx) / sx;
     const dz = (z - cz) / sz;
     return Math.exp(-(dx * dx + dz * dz));
   }
+  function pseudoNoise3D(x, y, z) {
+    return (
+      Math.sin(x * 7.3 + y * 5.1) * Math.cos(z * 6.7 - y * 4.3) * 0.5 +
+      Math.sin(x * 15.1 - z * 13.7 + y * 11.3) * 0.28 +
+      Math.cos(y * 23.4 + x * 19.2) * 0.22
+    );
+  }
 
-  // Sculpt organic anatomical crown surface for any tooth profile
-  function createCrownGeometry(prof, scaleAll) {
-    const sc = scaleAll || 1.0;
-    const md = prof.dims.md * sc;
-    const bl = prof.dims.bl * sc;
-    const ch = prof.dims.ch * sc;
-    const geo = new THREE.SphereGeometry(1, 56, 42);
-    const pos = geo.attributes.position;
-    const v = new THREE.Vector3();
+  // -------------------------------------------------------------------------
+  // A. PROCEDURAL STUDIO SOFTBOX ENVIRONMENT MAP & BIOLOGICAL PBR TEXTURES
+  // -------------------------------------------------------------------------
+  function createDentalStudioEnvMap() {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext("2d");
 
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i);
-      // Convert sphere (-1..1) into normalized crown coords: u in [0..1] vertically
-      const u = (v.y + 1) * 0.5; // 0 = CEJ base, 1 = occlusal/incisal top
-      let nx = v.x; // mesiodistal (-1..1)
-      let nz = v.z; // buccolingual (+1 = buccal/labial, -1 = lingual/palatal)
+    const bg = ctx.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0, "#243046");
+    bg.addColorStop(0.45, "#151E30");
+    bg.addColorStop(0.55, "#0D1524");
+    bg.addColorStop(1, "#1A2233");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 256);
 
-      // Smooth cervical constriction & anatomical bulge in cervical/middle third
-      const cervicalTaper = 0.72 + 0.32 * Math.sin(Math.pow(u, 0.75) * Math.PI * 0.88);
-      let x = nx * md * 0.58 * cervicalTaper;
-      let z = nz * bl * 0.58 * cervicalTaper;
-      let y = u * ch;
+    function softbox(x, y, rx, ry, col, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const g = ctx.createRadialGradient(x, y, 2, x, y, Math.max(rx, ry));
+      g.addColorStop(0, col);
+      g.addColorStop(0.55, col);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    softbox(130, 74, 72, 42, "#FFFDF7", 0.95);
+    softbox(385, 82, 68, 38, "#F2F8FF", 0.85);
+    softbox(256, 28, 120, 26, "#FFF7E6", 0.72);
+    softbox(256, 200, 140, 32, "#E8D4A8", 0.35);
 
-      // Anatomical CEJ sinusoidal contour near base
-      const cejWave = 0.08 * ch * (nx * nx - nz * nz) * (1 - u);
-      y += cejWave;
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.needsUpdate = true;
+    return tex;
+  }
 
-      if (prof.family === "incisor") {
-        // Taper labiolingually into thin incisal edge
-        const edgeThin = 1 - 0.76 * Math.pow(u, 1.45);
-        z *= Math.max(0.18, edgeThin);
-        // Slightly widen mesiodistally toward incisal third
-        x *= 0.84 + 0.22 * Math.pow(u, 0.7);
-        // Scoop out concave lingual/palatal fossa on -z side in middle-incisal third
-        if (nz < 0 && u > 0.28 && u < 0.94) {
-          const fossa = gaussian2D(nx, u, 0, 0.64, 0.62, 0.24);
-          z += fossa * bl * 0.14;
-        }
-        // Cingulum bulge on cervical lingual
-        if (nz < 0 && u <= 0.42) {
-          const cing = gaussian2D(nx, u, 0, 0.22, 0.55, 0.18);
-          z -= cing * bl * 0.10;
-        }
-        // Subtle rounding of distoincisal angle (+x side)
-        if (u > 0.78 && nx > 0.2 && prof.code !== "L1") {
-          y -= 0.07 * ch * Math.pow((nx - 0.2) / 0.8, 2) * ((u - 0.78) / 0.22);
-        }
-      } else if (prof.family === "canine") {
-        const edgeThin = 1 - 0.62 * Math.pow(u, 1.5);
-        z *= Math.max(0.24, edgeThin);
-        // Single prominent pointed cusp tip (mesial slope shorter than distal)
-        if (u > 0.55) {
-          const tipBoost = gaussian2D(nx, nz, -0.08, 0.05, 0.52, 0.62);
-          y += (u - 0.55) * ch * 0.42 * tipBoost;
-          // Prominent labial ridge
-          if (nz > 0) z += 0.06 * bl * gaussian2D(nx, u, 0, 0.6, 0.35, 0.35);
-        }
-        if (nz < 0 && u < 0.44) {
-          z -= gaussian2D(nx, u, 0, 0.24, 0.52, 0.18) * bl * 0.12;
-        }
-      } else if (prof.family === "premolar") {
-        // Slightly squarish-ovoid cross-section
-        const sq = 1 + 0.08 * Math.pow(Math.abs(nx * nz), 0.7);
-        x *= sq;
-        z *= sq;
-        if (u > 0.52) {
-          const topFactor = Math.pow((u - 0.52) / 0.48, 1.25);
-          // Flatten dome first then sculpt cusps & central groove
-          y = 0.52 * ch + (u - 0.52) * ch * 0.64;
-          const buccalCusp = gaussian2D(nx, nz, 0.0, 0.58, 0.46, 0.36);
-          let lingualCusp = gaussian2D(nx, nz, 0.0, -0.56, 0.44, 0.34);
-          let lingualWt = 0.28;
-          if (prof.code === "L4") lingualWt = 0.13; // small non-functional lingual cusp
-          if (prof.code === "L5") {
-            // 3-cusp Y-groove (ML + DL lingual cusps)
-            lingualCusp = 0.95 * gaussian2D(nx, nz, -0.34, -0.52, 0.34, 0.32) +
-                          0.82 * gaussian2D(nx, nz, 0.34, -0.52, 0.32, 0.30);
-            lingualWt = 0.24;
-          }
-          const groove = gaussian2D(nx, nz, 0.0, 0.0, 0.68, 0.16);
-          y += topFactor * ch * (0.34 * buccalCusp + lingualWt * lingualCusp - 0.18 * groove);
-        }
-      } else if (prof.family === "molar") {
-        // Rounded squarish/rhomboidal/pentagonal molar box
-        const boxBoost = 1 + 0.14 * (nx * nx * nz * nz * 4);
-        x *= Math.min(1.16, boxBoost);
-        z *= Math.min(1.16, boxBoost);
+  function createTissueTextures() {
+    if (t3d.textures) return t3d.textures;
 
-        // Cusp of Carabelli subtle bulge on MP surface of Max 1st Molar
-        if (prof.code === "U6" && nx < -0.1 && nz < -0.45 && u > 0.35 && u < 0.76) {
-          const carabelli = gaussian2D(nx, u, -0.46, 0.56, 0.26, 0.15);
-          z -= carabelli * bl * 0.11;
-          x -= carabelli * md * 0.06;
-        }
+    // 1. Enamel Perikymata Bump Map (fine horizontal imbrication lines + micro-enamel grain)
+    const ec = document.createElement("canvas");
+    ec.width = 256; ec.height = 256;
+    const ectx = ec.getContext("2d");
+    ectx.fillStyle = "#808080";
+    ectx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y++) {
+      const wave = Math.sin(y * 0.78) * 14 + Math.sin(y * 0.22) * 8;
+      const g = clamp(Math.round(128 + wave), 90, 175);
+      ectx.fillStyle = `rgb(${g},${g},${g})`;
+      ectx.fillRect(0, y, 256, 1);
+    }
+    for (let i = 0; i < 900; i++) {
+      const v = 115 + Math.floor(Math.random() * 28);
+      ectx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+      ectx.fillRect(Math.random() * 256, Math.random() * 256, 2, 1);
+    }
+    const enamelBump = new THREE.CanvasTexture(ec);
+    enamelBump.wrapS = enamelBump.wrapT = THREE.RepeatWrapping;
+    enamelBump.repeat.set(3, 2);
 
-        if (u > 0.50) {
-          const topFactor = Math.pow((u - 0.50) / 0.50, 1.2);
-          y = 0.50 * ch + (u - 0.50) * ch * 0.66;
-          let cuspH = 0;
-          if (prof.code === "L6") {
-            // 5 cusps: MB, DB, Distal, ML, DL + Y-5 central fossa
-            cuspH =
-              0.30 * gaussian2D(nx, nz, -0.44, 0.48, 0.34, 0.32) +
-              0.27 * gaussian2D(nx, nz, 0.08, 0.52, 0.30, 0.30) +
-              0.21 * gaussian2D(nx, nz, 0.54, 0.34, 0.26, 0.28) +
-              0.32 * gaussian2D(nx, nz, -0.40, -0.48, 0.34, 0.32) +
-              0.28 * gaussian2D(nx, nz, 0.36, -0.46, 0.34, 0.32);
-          } else if (prof.code === "U6" || prof.code === "U7") {
-            // 4 cusps + Oblique Ridge from MP (-x,-z) to DB (+x,+z)
-            const dpWt = prof.code === "U7" ? 0.16 : 0.24;
-            cuspH =
-              0.30 * gaussian2D(nx, nz, -0.44, 0.46, 0.34, 0.34) +
-              0.28 * gaussian2D(nx, nz, 0.42, 0.44, 0.34, 0.34) +
-              0.34 * gaussian2D(nx, nz, -0.40, -0.44, 0.38, 0.36) +
-              dpWt * gaussian2D(nx, nz, 0.42, -0.44, 0.30, 0.30);
-            // Oblique ridge elevation
-            const obDist = Math.abs(nx - nz * 0.95);
-            if (obDist < 0.26 && Math.abs(nx) < 0.55) {
-              cuspH += 0.10 * Math.exp(-(obDist * obDist) / 0.025);
-            }
-          } else if (prof.code === "U8") {
-            // 3-cusp heart shape
-            cuspH =
-              0.28 * gaussian2D(nx, nz, -0.40, 0.42, 0.34, 0.34) +
-              0.26 * gaussian2D(nx, nz, 0.40, 0.40, 0.34, 0.34) +
-              0.32 * gaussian2D(nx, nz, 0.0, -0.46, 0.42, 0.34);
-          } else {
-            // 4-cusp '+' cruciform (L7, L8)
-            cuspH =
-              0.28 * gaussian2D(nx, nz, -0.42, 0.44, 0.34, 0.34) +
-              0.27 * gaussian2D(nx, nz, 0.42, 0.44, 0.34, 0.34) +
-              0.30 * gaussian2D(nx, nz, -0.42, -0.44, 0.34, 0.34) +
-              0.28 * gaussian2D(nx, nz, 0.42, -0.44, 0.34, 0.34);
-          }
-          const centralFossa = 0.20 * gaussian2D(nx, nz, 0, 0, 0.38, 0.32);
-          y += topFactor * ch * (cuspH - centralFossa);
-        }
+    // 2. Dentin & Cementum Organic Striation Texture + Bump
+    const dc = document.createElement("canvas");
+    dc.width = 256; dc.height = 256;
+    const dctx = dc.getContext("2d");
+    const dg = dctx.createLinearGradient(0, 0, 0, 256);
+    dg.addColorStop(0, "#E7CF94");
+    dg.addColorStop(0.5, "#DEC07B");
+    dg.addColorStop(1, "#CFA85A");
+    dctx.fillStyle = dg;
+    dctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 240; i++) {
+      dctx.strokeStyle = i % 2 === 0 ? "rgba(166,122,42,0.12)" : "rgba(255,248,224,0.14)";
+      dctx.lineWidth = 1 + Math.random() * 1.5;
+      dctx.beginPath();
+      const y0 = Math.random() * 256;
+      dctx.moveTo(0, y0);
+      dctx.bezierCurveTo(85, y0 + (Math.random() - 0.5) * 14, 170, y0 + (Math.random() - 0.5) * 14, 256, y0);
+      dctx.stroke();
+    }
+    const dentinMap = new THREE.CanvasTexture(dc);
+    dentinMap.wrapS = dentinMap.wrapT = THREE.RepeatWrapping;
+
+    // 3. Stippled Coral-Pink Attached Gingiva Texture & Bump
+    const gc = document.createElement("canvas");
+    gc.width = 256; gc.height = 256;
+    const gctx = gc.getContext("2d");
+    const gg = gctx.createLinearGradient(0, 0, 0, 256);
+    gg.addColorStop(0, "#E5989B");
+    gg.addColorStop(0.35, "#D97F86");
+    gg.addColorStop(1, "#C05E68");
+    gctx.fillStyle = gg;
+    gctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1600; i++) {
+      const gx = Math.random() * 256, gy = Math.random() * 256;
+      gctx.fillStyle = i % 3 === 0 ? "rgba(255,228,230,0.18)" : "rgba(155,58,68,0.16)";
+      gctx.beginPath();
+      gctx.arc(gx, gy, 0.8 + Math.random() * 1.1, 0, Math.PI * 2);
+      gctx.fill();
+    }
+    for (let i = 0; i < 18; i++) {
+      gctx.strokeStyle = "rgba(180,35,55,0.16)";
+      gctx.lineWidth = 0.8;
+      gctx.beginPath();
+      let vx = Math.random() * 256, vy = 60 + Math.random() * 180;
+      gctx.moveTo(vx, vy);
+      for (let s = 0; s < 4; s++) { vx += (Math.random() - 0.5) * 24; vy -= 10 + Math.random() * 12; gctx.lineTo(vx, vy); }
+      gctx.stroke();
+    }
+    const gingivaMap = new THREE.CanvasTexture(gc);
+    gingivaMap.wrapS = gingivaMap.wrapT = THREE.RepeatWrapping;
+
+    // 4. Porous Trabecular Alveolar Bone Texture
+    const bc = document.createElement("canvas");
+    bc.width = 256; bc.height = 256;
+    const bctx = bc.getContext("2d");
+    bctx.fillStyle = "#E4D3B6";
+    bctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 650; i++) {
+      const bx = Math.random() * 256, by = Math.random() * 256;
+      const br = 1.5 + Math.random() * 4.2;
+      bctx.fillStyle = i % 4 === 0 ? "rgba(128,88,58,0.34)" : "rgba(168,132,96,0.28)";
+      bctx.beginPath();
+      bctx.ellipse(bx, by, br, br * (0.6 + Math.random() * 0.5), Math.random() * Math.PI, 0, Math.PI * 2);
+      bctx.fill();
+    }
+    const boneMap = new THREE.CanvasTexture(bc);
+    boneMap.wrapS = boneMap.wrapT = THREE.RepeatWrapping;
+    boneMap.repeat.set(2, 2);
+
+    // 5. Vascular Cyst / Fibrous Capsule Texture
+    const cc = document.createElement("canvas");
+    cc.width = 256; cc.height = 256;
+    const cctx = cc.getContext("2d");
+    cctx.fillStyle = "#C96A78";
+    cctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 320; i++) {
+      cctx.fillStyle = i % 2 === 0 ? "rgba(244,180,188,0.18)" : "rgba(125,30,48,0.18)";
+      cctx.beginPath();
+      cctx.arc(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 8, 0, Math.PI * 2);
+      cctx.fill();
+    }
+    for (let i = 0; i < 28; i++) {
+      cctx.strokeStyle = "rgba(155,15,38,0.45)";
+      cctx.lineWidth = 0.7 + Math.random() * 1.0;
+      cctx.beginPath();
+      let cx = Math.random() * 256, cy = Math.random() * 256;
+      cctx.moveTo(cx, cy);
+      for (let s = 0; s < 5; s++) { cx += (Math.random() - 0.5) * 32; cy += (Math.random() - 0.5) * 32; cctx.lineTo(cx, cy); }
+      cctx.stroke();
+    }
+    const cystMap = new THREE.CanvasTexture(cc);
+    cystMap.wrapS = cystMap.wrapT = THREE.RepeatWrapping;
+
+    t3d.textures = { enamelBump, dentinMap, gingivaMap, boneMap, cystMap };
+    return t3d.textures;
+  }
+
+  // -------------------------------------------------------------------------
+  // B. ANATOMICAL PERIMETER & OCCLUSAL HEIGHT FUNCTIONS (ALL 16 TOOTH TYPES)
+  // -------------------------------------------------------------------------
+  function getToothPerimeter(prof, theta) {
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    let p = 2.4;
+    if (prof.family === "incisor") p = 2.15;
+    else if (prof.family === "canine") p = 2.25;
+    else if (prof.family === "premolar") p = 2.45;
+    else if (prof.family === "molar") p = 2.75;
+
+    const r = Math.pow(Math.pow(Math.abs(c), p) + Math.pow(Math.abs(s), p), -1 / p);
+    let x = c * r;
+    let z = s * r;
+
+    if (prof.family === "incisor") {
+      if (z < 0) x *= 1.0 + 0.18 * z;
+    } else if (prof.family === "canine") {
+      if (z < 0) x *= 1.0 + 0.22 * z;
+      if (z > 0) z *= 1.0 + 0.08 * Math.exp(-Math.pow(x / 0.42, 2));
+    } else if (prof.code === "U4") {
+      if (x < -0.25) x += 0.11 * Math.exp(-Math.pow(z / 0.44, 2)) * smoothstep(-0.25, -0.95, x);
+      if (z < 0) x *= 1.0 + 0.12 * z;
+    } else if (prof.code === "L4") {
+      if (z < 0) x *= 1.0 + 0.16 * z;
+    } else if (prof.code === "U6" || prof.code === "U7") {
+      x -= 0.09 * z;
+      if (x > 0 && z < 0) {
+        const sh = 1.0 - (prof.code === "U7" ? 0.16 : 0.09) * (x * -z);
+        x *= sh; z *= sh;
       }
+    } else if (prof.code === "U8") {
+      if (z < 0) x *= 1.0 + 0.24 * z;
+    } else if (prof.code === "L6") {
+      if (z < 0) x *= 1.0 + 0.10 * z;
+    }
+    return [x, z];
+  }
 
-      // Close bottom slightly higher for clean junction with root trunk
-      if (u < 0.06) y = Math.max(0.0, y);
-      pos.setXYZ(i, x, y, z);
+  function getCejOffset(prof, ux, uz) {
+    const amp = prof.family === "incisor" || prof.family === "canine" ? 0.11 : 0.055;
+    return amp * (ux * ux - uz * uz);
+  }
+
+  function evalOcclusalSurface(prof, nx, nz) {
+    const rad = Math.sqrt(nx * nx + nz * nz);
+    if (prof.family === "incisor") {
+      const slope = prof.code === "L1" ? 0 : 0.055 * smoothstep(0.25, 0.95, nx);
+      return { h: 0.99 - slope, grooveDepth: 0 };
+    }
+    if (prof.family === "canine") {
+      const peak = 0.24 * gaussian2D(nx, nz, -0.08, 0.04, 0.56, 0.52);
+      return { h: 0.80 + peak, grooveDepth: 0 };
+    }
+    if (prof.family === "premolar") {
+      const rim = smoothstep(0.45, 0.92, rad) * 0.13;
+      const cB = 0.34 * gaussian2D(nx, nz, 0.0, 0.54, 0.48, 0.40);
+      let cL = 0.28 * gaussian2D(nx, nz, 0.0, -0.52, 0.44, 0.38);
+      if (prof.code === "L4") cL = 0.14 * gaussian2D(nx, nz, 0.0, -0.50, 0.40, 0.34);
+      if (prof.code === "L5") {
+        cL = 0.27 * gaussian2D(nx, nz, -0.34, -0.50, 0.36, 0.34) +
+             0.22 * gaussian2D(nx, nz,  0.34, -0.50, 0.34, 0.32);
+      }
+      const gCent = 0.15 * Math.exp(-Math.pow(nz / 0.14, 2)) * smoothstep(0.95, 0.38, Math.abs(nx));
+      const pit = 0.08 * (gaussian2D(nx, nz, -0.42, 0, 0.16, 0.16) + gaussian2D(nx, nz, 0.42, 0, 0.16, 0.16));
+      const gd = clamp((gCent + pit) * 4.5, 0, 1);
+      return { h: 0.72 + rim + cB + cL - gCent - pit, grooveDepth: gd };
     }
 
+    const rim = smoothstep(0.46, 0.92, rad) * 0.13;
+    let cusps = 0;
+    let groove = 0;
+
+    if (prof.code === "L6") {
+      cusps =
+        0.29 * gaussian2D(nx, nz, -0.52,  0.50, 0.38, 0.38) +
+        0.27 * gaussian2D(nx, nz,  0.06,  0.54, 0.34, 0.36) +
+        0.21 * gaussian2D(nx, nz,  0.58,  0.34, 0.30, 0.32) +
+        0.32 * gaussian2D(nx, nz, -0.44, -0.50, 0.42, 0.38) +
+        0.28 * gaussian2D(nx, nz,  0.42, -0.48, 0.40, 0.38);
+      const fossa = 0.14 * gaussian2D(nx, nz, -0.02, 0.0, 0.26, 0.22);
+      const gMD = 0.085 * Math.exp(-Math.pow(nz / 0.075, 2)) * smoothstep(0.88, 0.52, Math.abs(nx));
+      const gMB = 0.07 * Math.exp(-Math.pow((nx + 0.22) / 0.07, 2)) * smoothstep(-0.04, 0.22, nz);
+      const gDB = 0.06 * Math.exp(-Math.pow((nx - 0.34) / 0.07, 2)) * smoothstep(-0.04, 0.22, nz);
+      const gL = 0.075 * Math.exp(-Math.pow((nx + 0.02) / 0.07, 2)) * smoothstep(0.04, -0.22, nz);
+      groove = fossa + gMD + gMB + gDB + gL;
+    } else if (prof.code === "U6" || prof.code === "U7") {
+      const dpWt = prof.code === "U7" ? 0.17 : 0.24;
+      cusps =
+        0.30 * gaussian2D(nx, nz, -0.52,  0.52, 0.42, 0.40) +
+        0.28 * gaussian2D(nx, nz,  0.48,  0.46, 0.40, 0.38) +
+        0.33 * gaussian2D(nx, nz, -0.44, -0.50, 0.46, 0.44) +
+        dpWt * gaussian2D(nx, nz,  0.44, -0.46, 0.36, 0.36);
+      const tOb = clamp(((nx + 0.44) * 0.92 + (nz + 0.50) * 0.96) / (0.92 * 0.92 + 0.96 * 0.96), 0, 1);
+      const px = -0.44 + tOb * 0.92, pz = -0.50 + tOb * 0.96;
+      const dOb = Math.hypot(nx - px, nz - pz);
+      cusps += (prof.code === "U6" ? 0.13 : 0.08) * Math.exp(-Math.pow(dOb / 0.15, 2)) * smoothstep(0, 0.25, tOb) * smoothstep(1, 0.75, tOb);
+
+      const fossa = 0.14 * gaussian2D(nx, nz, -0.10, 0.06, 0.24, 0.22);
+      const gMD = 0.08 * Math.exp(-Math.pow((nz - 0.06) / 0.075, 2)) * smoothstep(-0.85, -0.52, nx) * smoothstep(0.76, 0.42, nx);
+      const gB = 0.075 * Math.exp(-Math.pow((nx - 0.02) / 0.07, 2)) * smoothstep(-0.04, 0.20, nz);
+      const dDL = Math.abs((nx - 0.20) - (nz + 0.24) * 0.95);
+      const gDL = 0.075 * Math.exp(-Math.pow(dDL / 0.075, 2)) * smoothstep(-0.08, 0.25, nx) * smoothstep(0.08, -0.25, nz);
+      groove = fossa + gMD + gB + gDL;
+    } else if (prof.code === "U8") {
+      cusps =
+        0.28 * gaussian2D(nx, nz, -0.44,  0.44, 0.38, 0.38) +
+        0.26 * gaussian2D(nx, nz,  0.44,  0.42, 0.38, 0.38) +
+        0.31 * gaussian2D(nx, nz,  0.0,  -0.46, 0.46, 0.38);
+      groove = 0.14 * gaussian2D(nx, nz, 0, 0.04, 0.24, 0.22) + 0.07 * Math.exp(-Math.pow(nx / 0.07, 2)) * smoothstep(0, 0.3, nz);
+    } else {
+      cusps =
+        0.28 * gaussian2D(nx, nz, -0.46,  0.46, 0.38, 0.38) +
+        0.27 * gaussian2D(nx, nz,  0.46,  0.46, 0.38, 0.38) +
+        0.30 * gaussian2D(nx, nz, -0.46, -0.46, 0.40, 0.38) +
+        0.28 * gaussian2D(nx, nz,  0.46, -0.46, 0.38, 0.38);
+      const fossa = 0.13 * gaussian2D(nx, nz, 0, 0, 0.24, 0.24);
+      const gH = 0.08 * Math.exp(-Math.pow(nz / 0.075, 2)) * smoothstep(0.86, 0.50, Math.abs(nx));
+      const gV = 0.08 * Math.exp(-Math.pow(nx / 0.075, 2)) * smoothstep(0.86, 0.50, Math.abs(nz));
+      groove = fossa + gH + gV;
+    }
+
+    return { h: 0.74 + rim + cusps - groove, grooveDepth: clamp(groove * 4.2, 0, 1) };
+  }
+
+  // -------------------------------------------------------------------------
+  // C. ANATOMICAL POLAR-LOFTED CROWN (ENAMEL / DENTIN / ORGANIC PULP CHAMBER)
+  // -------------------------------------------------------------------------
+  function createAnatomicalCrownGeometry(prof, options) {
+    const opts = options || {};
+    const scaleXY = opts.scaleXY || 1.0;
+    const scaleY = opts.scaleY || 1.0;
+    const isEnamel = Boolean(opts.isEnamel);
+    const isPulp = Boolean(opts.isPulp);
+    const pathMode = opts.pathMode || "healthy";
+
+    const nRad = isPulp ? 48 : 72;
+    const nV = isPulp ? 30 : 48;
+    const md = prof.dims.md * scaleXY;
+    const bl = prof.dims.bl * scaleXY;
+    const ch = prof.dims.ch * scaleY;
+    const wallFrac = 0.74;
+
+    const positions = [];
+    const uvs = [];
+    const colors = [];
+    const indices = [];
+
+    const col = new THREE.Color();
+    const cCerv = new THREE.Color(pathMode === "developmental" ? 0xB58D54 : 0xE6D8B8);
+    const cMid  = new THREE.Color(pathMode === "developmental" ? 0xC6A26B : 0xF5F0E3);
+    const cInc  = new THREE.Color(pathMode === "developmental" ? 0x9F835C : 0xEFECE4);
+    const cFiss = new THREE.Color(pathMode === "caries" || pathMode === "pulpitis" ? 0x3B1D0A : 0xC4A77D);
+    const cChalk = new THREE.Color(0xFAF8F0);
+    const cCaries = new THREE.Color(0x2B1105);
+
+    const cDentTop = new THREE.Color(pathMode === "developmental" ? 0xB88944 : 0xE8CC8C);
+    const cDentBot = new THREE.Color(pathMode === "developmental" ? 0x9C6F2E : 0xD7B265);
+    const cPulpCol = new THREE.Color(
+      pathMode === "pulpitis" ? 0xD90429 :
+      pathMode === "periapical" ? 0x7A544E :
+      pathMode === "resorption" ? 0xE11D48 : 0xC92A4C
+    );
+
+    const [carX, carY, carZ] = prof.cariesPos;
+
+    for (let iv = 0; iv <= nV; iv++) {
+      const v = iv / nV;
+      for (let ir = 0; ir <= nRad; ir++) {
+        const theta = (ir / nRad) * Math.PI * 2;
+        const [ux, uz] = getToothPerimeter(prof, theta);
+        const cejY = getCejOffset(prof, ux, uz) * (isPulp ? 0.35 : 1.0);
+
+        let nx = 0, nz = 0, y = 0, grooveDepth = 0, uNorm = 1;
+
+        if (v <= wallFrac) {
+          const u = v / wallFrac;
+          uNorm = u;
+          if (prof.family === "incisor") {
+            const rx = (isPulp ? 0.68 : 0.76) + 0.24 * Math.pow(u, 0.65);
+            let rz;
+            if (uz > 0) {
+              rz = 0.82 + 0.18 * Math.sin(u * Math.PI * 0.68) - 0.64 * Math.pow(u, 2.05);
+            } else {
+              const cing = 0.24 * Math.exp(-Math.pow((u - 0.24) / 0.18, 2));
+              const fossa = 0.44 * Math.exp(-Math.pow((u - 0.68) / 0.24, 2)) * (1.0 - 0.65 * ux * ux);
+              rz = 0.80 + cing - fossa - 0.54 * Math.pow(u, 1.7);
+            }
+            nx = ux * rx;
+            nz = uz * Math.max(0.14, rz);
+            const ev = evalOcclusalSurface(prof, nx, nz);
+            y = cejY * (1 - u) + u * ev.h * ch;
+          } else if (prof.family === "canine") {
+            const rx = 0.78 + 0.22 * Math.sin(Math.pow(u, 0.75) * Math.PI * 0.72);
+            let rz;
+            if (uz > 0) rz = 0.82 + 0.16 * Math.sin(u * Math.PI * 0.65) - 0.52 * Math.pow(u, 1.9);
+            else {
+              const cing = 0.24 * Math.exp(-Math.pow((u - 0.26) / 0.18, 2));
+              const fossa = 0.26 * Math.exp(-Math.pow((u - 0.66) / 0.24, 2)) * (1.0 - 0.5 * ux * ux);
+              rz = 0.82 + cing - fossa - 0.48 * Math.pow(u, 1.7);
+            }
+            nx = ux * rx;
+            nz = uz * Math.max(0.18, rz);
+            const ev = evalOcclusalSurface(prof, nx, nz);
+            y = cejY * (1 - u) + u * ev.h * ch;
+          } else {
+            const hoc = uz > 0 ? 0.36 : 0.48;
+            let pr;
+            const cejFrac = pathMode === "developmental" && isEnamel ? 0.66 : 0.78;
+            if (u < hoc) {
+              pr = cejFrac + (1.0 - cejFrac) * Math.sin((u / hoc) * Math.PI * 0.5);
+            } else {
+              pr = 1.0 - 0.13 * Math.pow((u - hoc) / (1.0 - hoc), 1.35);
+            }
+            if (prof.family === "molar" && u > 0.35 && uz > 0.5) {
+              pr -= 0.042 * Math.exp(-Math.pow((ux - 0.02) / 0.14, 2)) * smoothstep(0.35, 0.85, u);
+            }
+            if (prof.code === "U6" && !isPulp && ux < -0.15 && uz < -0.45) {
+              pr += 0.075 * gaussian2D(ux, u, -0.60, 0.54, 0.24, 0.16);
+            }
+            if (isPulp) pr *= 0.84 + 0.16 * Math.sin(u * Math.PI * 0.8);
+
+            nx = ux * pr;
+            nz = uz * pr;
+            const ev = evalOcclusalSurface(prof, nx, nz);
+            grooveDepth = ev.grooveDepth * smoothstep(0.68, 1.0, u);
+            y = cejY * (1 - u) + u * ev.h * ch;
+          }
+        } else {
+          const w = (v - wallFrac) / (1.0 - wallFrac);
+          if (prof.family === "incisor") {
+            nx = ux * (1.0 - 0.08 * w);
+            nz = uz * 0.15 * (1.0 - w);
+            const ev = evalOcclusalSurface(prof, nx, nz);
+            y = ev.h * ch + 0.015 * Math.sin(w * Math.PI);
+          } else {
+            const rf = 0.87 * (1.0 - w);
+            nx = ux * rf;
+            nz = uz * rf;
+            const ev = evalOcclusalSurface(prof, nx, nz);
+            grooveDepth = ev.grooveDepth;
+            const hornLift = isPulp ? Math.max(0, ev.h - 0.82) * 0.55 : 0;
+            y = (ev.h + hornLift) * ch;
+          }
+        }
+
+        let px = nx * md * 0.5;
+        let py = y;
+        let pz = nz * bl * 0.5;
+
+        if (isEnamel && pathMode === "developmental" && v < wallFrac) {
+          const band = Math.sin(uNorm * 24.0) * 0.018 + pseudoNoise3D(px * 4, py * 4, pz * 4) * 0.016;
+          px *= 1 + band;
+          pz *= 1 + band;
+        }
+
+        let cariesMask = 0;
+        let haloMask = 0;
+        if ((pathMode === "caries" || pathMode === "pulpitis") && (isEnamel || !isPulp)) {
+          const dCar = Math.hypot(px - carX, py - carY, pz - carZ);
+          const nVar = pseudoNoise3D(px * 5.2, py * 5.2, pz * 5.2) * 0.045;
+          const rCav = (isEnamel ? 0.17 : 0.24) + nVar;
+          if (dCar < rCav) {
+            cariesMask = smoothstep(rCav, rCav * 0.28, dCar);
+            if (isEnamel) py -= cariesMask * 0.095;
+          } else if (dCar < rCav * 1.55) {
+            haloMask = smoothstep(rCav * 1.55, rCav, dCar);
+          }
+        }
+
+        positions.push(px, py, pz);
+        uvs.push(ir / nRad, v);
+
+        if (isEnamel) {
+          if (uNorm < 0.42) col.copy(cCerv).lerp(cMid, smoothstep(0.0, 0.42, uNorm));
+          else col.copy(cMid).lerp(cInc, smoothstep(0.42, 1.0, uNorm));
+          if (grooveDepth > 0.05) {
+            col.lerp(cFiss, grooveDepth * (pathMode === "caries" || pathMode === "pulpitis" ? 0.62 : 0.34));
+          }
+          if (pathMode === "developmental") {
+            const mot = clamp(0.5 + pseudoNoise3D(px * 3.5, py * 6.5, pz * 3.5) * 0.6, 0, 1);
+            col.lerp(new THREE.Color(0x7D5726), mot * 0.36);
+          }
+          if (haloMask > 0) col.lerp(cChalk, haloMask * 0.65);
+          if (cariesMask > 0) col.lerp(cCaries, cariesMask * 0.92);
+        } else if (isPulp) {
+          col.copy(cPulpCol);
+          if (uNorm > 0.65) col.offsetHSL(0, 0.04, 0.06);
+        } else {
+          col.copy(cDentBot).lerp(cDentTop, clamp(uNorm, 0, 1));
+          if (cariesMask > 0) col.lerp(new THREE.Color(pathMode === "pulpitis" ? 0x6B1D0A : 0x6E3B0E), cariesMask * 0.85);
+        }
+        colors.push(col.r, col.g, col.b);
+      }
+    }
+
+    const row = nRad + 1;
+    for (let iv = 0; iv < nV; iv++) {
+      for (let ir = 0; ir < nRad; ir++) {
+        const a = iv * row + ir;
+        const b = (iv + 1) * row + ir;
+        const c = (iv + 1) * row + (ir + 1);
+        const d = iv * row + (ir + 1);
+        indices.push(a, b, d, b, c, d);
+      }
+    }
+
+    if (isPulp) {
+      const centerIdx = positions.length / 3;
+      positions.push(0, -0.02, 0);
+      uvs.push(0.5, 0);
+      colors.push(cPulpCol.r, cPulpCol.g, cPulpCol.b);
+      for (let ir = 0; ir < nRad; ir++) {
+        indices.push(centerIdx, ir + 1, ir);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+  // -------------------------------------------------------------------------
+  // D. SEAMLESS CEJ-TO-APEX ROOT TRUNK & FLUTED CURVED ROOTS (ZERO CYLINDERS)
+  // -------------------------------------------------------------------------
+  function createSingleRootFromCej(prof, lenMult, pathMode) {
+    const rDef = prof.roots[0];
+    const len = rDef.len * lenMult;
+    const nRad = 56, nV = 36;
+    const md = prof.dims.md, bl = prof.dims.bl;
+    const positions = [], uvs = [], colors = [], indices = [];
+    const cCej = new THREE.Color(0xDFC78F);
+    const cMid = new THREE.Color(0xD5B470);
+    const cAp  = new THREE.Color(0xC59E56);
+    const cRes = new THREE.Color(0xB83248);
+    const col = new THREE.Color();
+
+    for (let iv = 0; iv <= nV; iv++) {
+      const t = iv / nV;
+      for (let ir = 0; ir <= nRad; ir++) {
+        const theta = (ir / nRad) * Math.PI * 2;
+        const [ux, uz] = getToothPerimeter(prof, theta);
+        const cejY = getCejOffset(prof, ux, uz);
+
+        let taper = 1.0 - 0.78 * Math.pow(t, 1.12);
+        if (t > 0.91) taper *= Math.cos(((t - 0.91) / 0.09) * Math.PI * 0.49);
+
+        // Subtle proximal longitudinal root depression (classic Wheeler's root flute)
+        const flute = 1.0 - 0.11 * Math.exp(-Math.pow(uz / 0.34, 2)) * smoothstep(0.12, 0.45, t) * smoothstep(0.95, 0.72, t);
+        const rx = (prof.family === "incisor" ? 0.76 : 0.78) * md * 0.5 * taper * flute;
+        const rz = (prof.family === "incisor" ? 0.80 : 0.78) * bl * 0.5 * taper;
+
+        const cx = rDef.tipX * Math.pow(t, 2.0);
+        const cz = rDef.tipZ * Math.pow(t, 2.0);
+        let px = cx + ux * rx;
+        let py = cejY * (1.0 - smoothstep(0, 0.35, t)) - t * len;
+        let pz = cz + uz * rz;
+
+        // External resorption scalloped crater in apical/lateral third
+        let resMask = 0;
+        if (pathMode === "resorption" && t > 0.55) {
+          const crater = Math.max(0, pseudoNoise3D(px * 6.5, py * 6.5, pz * 6.5) + 0.25);
+          resMask = smoothstep(0.55, 0.92, t) * clamp(crater, 0, 1);
+          px -= ux * resMask * 0.075;
+          pz -= uz * resMask * 0.075;
+        }
+
+        positions.push(px, py, pz);
+        uvs.push(ir / nRad, t);
+        col.copy(cCej).lerp(t < 0.5 ? cMid : cAp, t);
+        if (resMask > 0.15) col.lerp(cRes, resMask * 0.55);
+        colors.push(col.r, col.g, col.b);
+      }
+    }
+
+    const row = nRad + 1;
+    for (let iv = 0; iv < nV; iv++) {
+      for (let ir = 0; ir < nRad; ir++) {
+        const a = iv * row + ir, b = (iv + 1) * row + ir, c = (iv + 1) * row + (ir + 1), d = iv * row + (ir + 1);
+        indices.push(a, d, b, b, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
     geo.computeVertexNormals();
     return geo;
   }
 
-  // Smooth lofted organic root or canal along a CatmullRomCurve3
-  function createTaperedRootGeometry(rDef, radiusScale, lenScale) {
-    const rSc = radiusScale || 1.0;
-    const lSc = lenScale || 1.0;
+  function createSeamlessRootTrunkDome(prof, trunkH) {
+    const nRad = 64, nV = 22;
+    const md = prof.dims.md, bl = prof.dims.bl;
+    const positions = [], uvs = [], colors = [], indices = [];
+    const cCej = new THREE.Color(0xDFC78F);
+    const cFurc = new THREE.Color(0xCCA862);
+    const col = new THREE.Color();
+
+    for (let iv = 0; iv <= nV; iv++) {
+      const t = iv / nV; // 0 = flush at CEJ -> 1 = smoothly arches closed at furcation dome
+      for (let ir = 0; ir <= nRad; ir++) {
+        const theta = (ir / nRad) * Math.PI * 2;
+        const [ux, uz] = getToothPerimeter(prof, theta);
+        const cejY = getCejOffset(prof, ux, uz);
+
+        // Natural interradicular developmental flutes deepening smoothly down the trunk
+        let flute = 0;
+        if (prof.code === "U4") {
+          flute = 0.20 * Math.exp(-Math.pow(uz / 0.24, 2)) * smoothstep(0.08, 0.82, t);
+        } else if (prof.arch === "Mandibular" && prof.family === "molar") {
+          flute = 0.22 * Math.exp(-Math.pow(ux / 0.22, 2)) * smoothstep(0.08, 0.82, t);
+        } else if (prof.arch === "Maxillary" && prof.family === "molar") {
+          flute = (
+            0.16 * Math.exp(-Math.pow(ux / 0.24, 2)) * smoothstep(0.0, 0.65, uz) +
+            0.16 * Math.exp(-Math.pow(uz / 0.24, 2)) * smoothstep(0.0, 0.65, Math.abs(ux))
+          ) * smoothstep(0.08, 0.82, t);
+        }
+
+        // Smoothly close furcation floor at t > 0.72 into a vaulted dome
+        const dome = 1.0 - smoothstep(0.70, 1.0, t) * 0.96;
+        const radScale = (0.78 - 0.04 * t) * (1.0 - flute) * dome;
+        const px = ux * md * 0.5 * radScale;
+        const pz = uz * bl * 0.5 * radScale;
+        // Vaulted upward arch at the center of the furcation roof
+        const domeArch = smoothstep(0.75, 1.0, t) * 0.07;
+        const py = cejY * (1.0 - t) - t * trunkH + domeArch;
+
+        positions.push(px, py, pz);
+        uvs.push(ir / nRad, t * 0.35);
+        col.copy(cCej).lerp(cFurc, t);
+        colors.push(col.r, col.g, col.b);
+      }
+    }
+
+    const row = nRad + 1;
+    for (let iv = 0; iv < nV; iv++) {
+      for (let ir = 0; ir < nRad; ir++) {
+        const a = iv * row + ir, b = (iv + 1) * row + ir, c = (iv + 1) * row + (ir + 1), d = iv * row + (ir + 1);
+        indices.push(a, d, b, b, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // Organic curved root or canal with optional longitudinal fluting & resorption craters
+  function createOrganicRootGeometry(rDef, opts) {
+    const o = opts || {};
+    const rSc = o.radiusScale || 1.0;
+    const lSc = o.lenScale || 1.0;
+    const isCanal = Boolean(o.isCanal);
+    const pathMode = o.pathMode || "healthy";
     const len = rDef.len * lSc;
+    const startY = isCanal ? 0.08 : -0.02;
+
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(rDef.x * 0.45, 0.08, rDef.z * 0.45),
-      new THREE.Vector3(rDef.x, -len * 0.26, rDef.z),
-      new THREE.Vector3((rDef.x + rDef.tipX) * 0.52, -len * 0.64, (rDef.z + rDef.tipZ) * 0.52),
+      new THREE.Vector3(rDef.x * 0.72, startY, rDef.z * 0.72),
+      new THREE.Vector3(rDef.x * 1.02, -len * 0.28, rDef.z * 1.02),
+      new THREE.Vector3(rDef.x * 0.56 + rDef.tipX * 0.44, -len * 0.66, rDef.z * 0.56 + rDef.tipZ * 0.44),
       new THREE.Vector3(rDef.tipX, -len, rDef.tipZ)
     ]);
 
-    const segs = 28;
-    const radial = 22;
+    const segs = isCanal ? 24 : 32;
+    const radial = isCanal ? 14 : 26;
     const frames = curve.computeFrenetFrames(segs, false);
     const pts = curve.getPoints(segs);
-    const positions = [];
-    const indices = [];
+    const positions = [], uvs = [], colors = [], indices = [];
     const sx = rDef.sx || 1.0;
     const sz = rDef.sz || 1.0;
+
+    const cTop = new THREE.Color(isCanal ? (pathMode === "pulpitis" ? 0xD90429 : 0xC92A4C) : 0xDCBF82);
+    const cBot = new THREE.Color(isCanal ? (pathMode === "pulpitis" ? 0x990022 : 0x9F1239) : 0xC29B52);
+    const cRes = new THREE.Color(0xB83248);
+    const col = new THREE.Color();
 
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
@@ -1064,40 +1556,211 @@
       const N = frames.normals[i];
       const B = frames.binormals[i];
 
-      // Smooth organic taper down to rounded apical dome
-      let rad = THREE.MathUtils.lerp(rDef.rTop, rDef.rTip, Math.pow(t, 0.88)) * rSc;
-      if (t > 0.93) {
-        const capT = (t - 0.93) / 0.07;
-        rad *= Math.cos(capT * Math.PI * 0.48);
-      }
+      let rad = THREE.MathUtils.lerp(rDef.rTop, rDef.rTip, Math.pow(t, 0.90)) * rSc;
+      if (t > 0.92) rad *= Math.cos(((t - 0.92) / 0.08) * Math.PI * 0.49);
 
       for (let j = 0; j <= radial; j++) {
         const ang = (j / radial) * Math.PI * 2;
-        const ca = Math.cos(ang) * rad * sx;
-        const sa = Math.sin(ang) * rad * sz;
-        const vx = center.x + N.x * ca + B.x * sa;
-        const vy = center.y + N.y * ca + B.y * sa;
-        const vz = center.z + N.z * ca + B.z * sa;
+        const ca0 = Math.cos(ang), sa0 = Math.sin(ang);
+        // Longitudinal proximal developmental fluting on broad molar roots
+        const flute = !isCanal && (sx < 0.85 || sz > 1.2)
+          ? 1.0 - 0.16 * Math.exp(-Math.pow(sa0 / 0.32, 2)) * smoothstep(0.15, 0.48, t) * smoothstep(0.95, 0.72, t)
+          : 1.0;
+
+        let vx = center.x + N.x * (ca0 * rad * sx * flute) + B.x * (sa0 * rad * sz);
+        let vy = center.y + N.y * (ca0 * rad * sx * flute) + B.y * (sa0 * rad * sz);
+        let vz = center.z + N.z * (ca0 * rad * sx * flute) + B.z * (sa0 * rad * sz);
+
+        let resMask = 0;
+        if (!isCanal && pathMode === "resorption" && t > 0.56) {
+          const n = Math.max(0, pseudoNoise3D(vx * 7, vy * 7, vz * 7) + 0.25);
+          resMask = smoothstep(0.56, 0.92, t) * clamp(n, 0, 1);
+          vx -= (vx - center.x) * resMask * 0.45;
+          vz -= (vz - center.z) * resMask * 0.45;
+        }
+
         positions.push(vx, vy, vz);
+        uvs.push(j / radial, t);
+        col.copy(cTop).lerp(cBot, t);
+        if (resMask > 0.15) col.lerp(cRes, resMask * 0.6);
+        colors.push(col.r, col.g, col.b);
       }
     }
 
     const row = radial + 1;
     for (let i = 0; i < segs; i++) {
       for (let j = 0; j < radial; j++) {
-        const a = i * row + j;
-        const b = (i + 1) * row + j;
-        const c = (i + 1) * row + (j + 1);
-        const d = i * row + (j + 1);
-        indices.push(a, b, d, b, c, d);
+        const a = i * row + j, b = (i + 1) * row + j, c = (i + 1) * row + (j + 1), d = i * row + (j + 1);
+        indices.push(a, d, b, b, d, c);
       }
     }
-
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     geo.setIndex(indices);
     geo.computeVertexNormals();
     return geo;
+  }
+
+  // Fine anatomical arteriole (red), venule (blue), & nerve fiber (gold) coursing inside each canal
+  function addNeurovascularFilaments(group, cDef, lenScale, pulpScale) {
+    const len = cDef.len * lenScale;
+    const specs = [
+      { ox: 0.015, oz: 0.012, col: 0xEF233C },  // Arteriole
+      { ox: -0.015, oz: -0.010, col: 0x2563EB }, // Venule
+      { ox: 0.004, oz: -0.016, col: 0xFACC15 }  // Sensory nerve (A-delta / C)
+    ];
+    specs.forEach((sp) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(cDef.x * 0.5 + sp.ox, 0.24, cDef.z * 0.5 + sp.oz),
+        new THREE.Vector3(cDef.x + sp.ox * 0.9, -len * 0.30, cDef.z + sp.oz * 0.9),
+        new THREE.Vector3(cDef.x * 0.5 + cDef.tipX * 0.5 + sp.ox * 0.6, -len * 0.68, cDef.z * 0.5 + cDef.tipZ * 0.5 + sp.oz * 0.6),
+        new THREE.Vector3(cDef.tipX + sp.ox * 0.3, -len - 0.14, cDef.tipZ + sp.oz * 0.3)
+      ]);
+      const tubeGeo = new THREE.TubeGeometry(curve, 22, 0.011 * Math.max(0.6, pulpScale), 6, false);
+      const mat = new THREE.MeshStandardMaterial({ color: sp.col, emissive: sp.col, emissiveIntensity: 0.28, roughness: 0.4 });
+      group.add(new THREE.Mesh(tubeGeo, mat));
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // E. ANATOMICAL ALVEOLAR RIDGE + SCALLOPED STIPPLED GINGIVA + PDL FIBERS
+  // -------------------------------------------------------------------------
+  function buildRealisticPeriodontium(prof, clipArr) {
+    const tex = createTissueTextures();
+    const md = prof.dims.md, bl = prof.dims.bl, rh = prof.dims.rh;
+
+    // 1. Sculpted Coral-Pink Scalloped Gingival Collar & Interdental Papillae (hugs CEJ!)
+    const nRad = 64, nV = 20;
+    const gPos = [], gUv = [], gIdx = [];
+    for (let iv = 0; iv <= nV; iv++) {
+      const t = iv / nV; // 0 = Free gingival margin hugging crown -> 1 = Mucogingival junction
+      for (let ir = 0; ir <= nRad; ir++) {
+        const theta = (ir / nRad) * Math.PI * 2;
+        const [ux, uz] = getToothPerimeter(prof, theta);
+        const cejY = getCejOffset(prof, ux, uz);
+        // Scalloped gingival festooning: rises higher interproximally (papillae at ux=±1) and dips buccally/lingually
+        const papilla = 0.14 * (ux * ux) * (1.0 - t * 0.6);
+        const flare = 0.84 + 0.58 * Math.pow(t, 0.82);
+        const bulge = 0.06 * Math.sin(t * Math.PI); // rolled free gingival margin
+        const px = ux * md * 0.5 * (flare + bulge);
+        const pz = uz * bl * 0.5 * (flare + bulge);
+        const py = cejY + 0.08 + papilla - t * 0.52;
+        gPos.push(px, py, pz);
+        gUv.push((ir / nRad) * 2, t);
+      }
+    }
+    const gRow = nRad + 1;
+    for (let iv = 0; iv < nV; iv++) {
+      for (let ir = 0; ir < nRad; ir++) {
+        const a = iv * gRow + ir, b = (iv + 1) * gRow + ir, c = (iv + 1) * gRow + (ir + 1), d = iv * gRow + (ir + 1);
+        gIdx.push(a, d, b, b, d, c);
+      }
+    }
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute("position", new THREE.Float32BufferAttribute(gPos, 3));
+    gGeo.setAttribute("uv", new THREE.Float32BufferAttribute(gUv, 2));
+    gGeo.setIndex(gIdx);
+    gGeo.computeVertexNormals();
+
+    const gingivaMat = new THREE.MeshPhysicalMaterial({
+      map: tex.gingivaMap,
+      bumpMap: tex.gingivaMap,
+      bumpScale: 0.015,
+      roughness: 0.34,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.22,
+      transparent: true,
+      opacity: 0.76,
+      side: THREE.DoubleSide,
+      clippingPlanes: clipArr
+    });
+    t3d.socketGroup.add(new THREE.Mesh(gGeo, gingivaMat));
+
+    // 2. Anatomical Contoured Alveolar Bone Ridge Block (2 mm below CEJ — true biologic width)
+    const bPos = [], bUv = [], bIdx = [];
+    const nBV = 22;
+    for (let iv = 0; iv <= nBV; iv++) {
+      const t = iv / nBV;
+      for (let ir = 0; ir <= nRad; ir++) {
+        const theta = (ir / nRad) * Math.PI * 2;
+        const [ux, uz] = getToothPerimeter(prof, theta);
+        const cejY = getCejOffset(prof, ux, uz);
+        const ridgeW = 1.05 + 0.38 * Math.sin(t * Math.PI * 0.65);
+        const px = ux * md * 0.5 * ridgeW * 1.12;
+        const pz = uz * bl * 0.5 * ridgeW * 1.02;
+        const py = cejY - 0.16 - t * (rh * 1.04);
+        bPos.push(px, py, pz);
+        bUv.push((ir / nRad) * 2, t * 2);
+      }
+    }
+    for (let iv = 0; iv < nBV; iv++) {
+      for (let ir = 0; ir < nRad; ir++) {
+        const a = iv * gRow + ir, b = (iv + 1) * gRow + ir, c = (iv + 1) * gRow + (ir + 1), d = iv * gRow + (ir + 1);
+        bIdx.push(a, d, b, b, d, c);
+      }
+    }
+    const bGeo = new THREE.BufferGeometry();
+    bGeo.setAttribute("position", new THREE.Float32BufferAttribute(bPos, 3));
+    bGeo.setAttribute("uv", new THREE.Float32BufferAttribute(bUv, 2));
+    bGeo.setIndex(bIdx);
+    bGeo.computeVertexNormals();
+
+    const boneMat = new THREE.MeshStandardMaterial({
+      map: tex.boneMap,
+      bumpMap: tex.boneMap,
+      bumpScale: 0.025,
+      color: 0xEADAC0,
+      roughness: 0.78,
+      transparent: true,
+      opacity: 0.50,
+      side: THREE.DoubleSide,
+      clippingPlanes: clipArr,
+      depthWrite: false
+    });
+    t3d.socketGroup.add(new THREE.Mesh(bGeo, boneMat));
+
+    // 3. Oblique Principal PDL Collagen Fiber Bundles (subtle natural strands — zero wireframe!)
+    const pdlVerts = [];
+    prof.roots.forEach((rDef) => {
+      for (let lvl = 0; lvl < 10; lvl++) {
+        const t = 0.16 + (lvl / 10) * 0.76;
+        const ry = -t * rDef.len;
+        const cx = rDef.x * (1 - t) + rDef.tipX * t;
+        const cz = rDef.z * (1 - t) + rDef.tipZ * t;
+        const rad = THREE.MathUtils.lerp(rDef.rTop, rDef.rTip, t);
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2 + lvl * 0.25;
+          const x1 = cx + Math.cos(a) * rad * (rDef.sx || 1);
+          const z1 = cz + Math.sin(a) * rad * (rDef.sz || 1);
+          const x2 = cx + Math.cos(a) * (rad * (rDef.sx || 1) + 0.13);
+          const z2 = cz + Math.sin(a) * (rad * (rDef.sz || 1) + 0.13);
+          pdlVerts.push(x1, ry, z1, x2, ry + 0.075, z2); // oblique coronal tilt into alveolar bone!
+        }
+      }
+    });
+    const pdlGeo = new THREE.BufferGeometry();
+    pdlGeo.setAttribute("position", new THREE.Float32BufferAttribute(pdlVerts, 3));
+    const pdlMat = new THREE.LineBasicMaterial({ color: 0xF5E6C8, transparent: true, opacity: 0.55 });
+    t3d.socketGroup.add(new THREE.LineSegments(pdlGeo, pdlMat));
+  }
+
+  // -------------------------------------------------------------------------
+  // F. ORGANIC NOISE-SCULPTED 3D HISTOPATHOLOGY LESIONS (NO WIREFRAMES/CONES)
+  // -------------------------------------------------------------------------
+  function createOrganicBlobMesh(radius, deformAmp, material, segs) {
+    const geo = new THREE.SphereGeometry(radius, segs || 36, segs || 28);
+    const pos = geo.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const n = pseudoNoise3D(v.x * 4.5, v.y * 4.5, v.z * 4.5);
+      v.multiplyScalar(1.0 + n * deformAmp);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, material);
   }
 
   function disposeGroup(grp) {
@@ -1117,6 +1780,7 @@
     if (!t3d.rootGroup || typeof THREE === "undefined") return;
     const prof = TOOTH_PROFILES[t3d.toothCode] || TOOTH_PROFILES.U6;
     const pathMode = t3d.pathology;
+    const tex = createTissueTextures();
 
     disposeGroup(t3d.enamelGroup);
     disposeGroup(t3d.dentinGroup);
@@ -1130,243 +1794,198 @@
     const isPulpitis = pathMode === "pulpitis";
     const isPeriapical = pathMode === "periapical";
 
-    // 1. ENAMEL CAP
-    const enamelColor = isDev ? 0xC8B08A : 0xF5F2EA;
+    // 1. ULTRA-REALISTIC ENAMEL CAP (Wet Clearcoat + Perikymata Bump + Studio Reflections + Vertex Shade)
     const enamelMat = new THREE.MeshPhysicalMaterial({
-      color: enamelColor,
-      roughness: isDev ? 0.55 : 0.14,
-      metalness: 0.04,
-      clearcoat: isDev ? 0.25 : 0.9,
-      clearcoatRoughness: 0.12,
+      vertexColors: true,
+      bumpMap: tex.enamelBump,
+      bumpScale: isDev ? 0.022 : 0.0055,
+      roughness: isDev ? 0.42 : 0.14,
+      metalness: 0.02,
+      clearcoat: isDev ? 0.35 : 0.92,
+      clearcoatRoughness: isDev ? 0.32 : 0.08,
+      reflectivity: 0.85,
+      envMap: t3d.envMap,
+      envMapIntensity: 0.85,
       transparent: true,
       opacity: t3d.enamelOpacity,
       side: THREE.DoubleSide,
       clippingPlanes: clipArr,
-      depthWrite: t3d.enamelOpacity > 0.86
+      depthWrite: t3d.enamelOpacity > 0.88
     });
-    const enamelMesh = new THREE.Mesh(createCrownGeometry(prof, 1.0), enamelMat);
-    enamelMesh.name = "enamel";
-    t3d.enamelGroup.add(enamelMesh);
+    const enamelGeo = createAnatomicalCrownGeometry(prof, { scaleXY: 1.0, scaleY: 1.0, isEnamel: true, pathMode });
+    t3d.enamelGroup.add(new THREE.Mesh(enamelGeo, enamelMat));
 
-    // Developmental hypoplastic pits on enamel
-    if (isDev) {
-      const pitMat = new THREE.MeshStandardMaterial({ color: 0x855E2A, roughness: 0.85, clippingPlanes: clipArr });
-      for (let k = 0; k < 14; k++) {
-        const ang = (k / 14) * Math.PI * 2;
-        const py = 0.22 + (k % 3) * 0.22 * prof.dims.ch;
-        const pit = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), pitMat);
-        pit.position.set(Math.cos(ang) * prof.dims.md * 0.48, py, Math.sin(ang) * prof.dims.bl * 0.46);
-        t3d.enamelGroup.add(pit);
-      }
-    }
-
-    // 2. DENTIN CORE + ROOT TRUNK + INDIVIDUAL ROOTS + CEMENTUM
+    // 2. DENTIN CORE + SEAMLESS CEJ-TO-FURCATION ROOT SYSTEM + CEMENTUM
     const dentinMat = new THREE.MeshStandardMaterial({
-      color: isDev ? 0xC69C58 : 0xE9C982,
-      roughness: 0.42,
-      metalness: 0.02,
+      vertexColors: true,
+      map: tex.dentinMap,
+      bumpMap: tex.dentinMap,
+      bumpScale: 0.009,
+      roughness: 0.48,
+      metalness: 0.01,
+      envMap: t3d.envMap,
+      envMapIntensity: 0.35,
       transparent: true,
       opacity: t3d.dentinOpacity,
       side: THREE.DoubleSide,
       clippingPlanes: clipArr,
-      depthWrite: t3d.dentinOpacity > 0.86
+      depthWrite: t3d.dentinOpacity > 0.88
     });
 
-    const dentinCrown = new THREE.Mesh(createCrownGeometry(prof, 0.83), dentinMat);
-    dentinCrown.position.y = 0.02;
-    t3d.dentinGroup.add(dentinCrown);
+    // Nested coronal dentin matching crown contours beneath enamel
+    const dentinCrownGeo = createAnatomicalCrownGeometry(prof, { scaleXY: 0.84, scaleY: 0.84, isEnamel: false, pathMode });
+    const dentinCrownMesh = new THREE.Mesh(dentinCrownGeo, dentinMat);
+    dentinCrownMesh.position.y = 0.01;
+    t3d.dentinGroup.add(dentinCrownMesh);
 
-    // Root trunk collar bridging CEJ to furcation
-    const trunkGeo = new THREE.CylinderGeometry(prof.dims.md * 0.40, prof.dims.md * 0.36, 0.36, 28);
-    trunkGeo.scale(1.0, 1.0, prof.dims.bl / prof.dims.md);
-    const trunkMesh = new THREE.Mesh(trunkGeo, dentinMat);
-    trunkMesh.position.y = -0.10;
-    t3d.dentinGroup.add(trunkMesh);
+    const rootLenMult = isResorp ? 0.80 : (isDev ? 0.80 : 1.0);
+    if (prof.roots.length === 1) {
+      // Single-rooted tooth: 100% seamless continuous loft from scalloped CEJ to curved apex
+      t3d.dentinGroup.add(new THREE.Mesh(createSingleRootFromCej(prof, rootLenMult, pathMode), dentinMat));
+    } else {
+      // Multi-rooted tooth: Seamless scalloped CEJ -> fluted furcation dome + organic curved roots
+      const trunkH = prof.code === "U4" ? 0.40 : 0.36;
+      t3d.dentinGroup.add(new THREE.Mesh(createSeamlessRootTrunkDome(prof, trunkH), dentinMat));
+      prof.roots.forEach((rDef) => {
+        t3d.dentinGroup.add(new THREE.Mesh(createOrganicRootGeometry(rDef, { radiusScale: 1.02, lenScale: rootLenMult, pathMode }), dentinMat));
+      });
+    }
 
-    const cementumMat = new THREE.MeshStandardMaterial({
-      color: 0xD4B262,
-      roughness: 0.58,
-      transparent: true,
-      opacity: Math.min(0.85, t3d.dentinOpacity * 0.85),
-      side: THREE.DoubleSide,
-      clippingPlanes: clipArr
-    });
-
-    const rootLenMult = isResorp ? 0.78 : (isDev ? 0.82 : 1.0);
-    prof.roots.forEach((rDef) => {
-      const rMesh = new THREE.Mesh(createTaperedRootGeometry(rDef, 1.0, rootLenMult), dentinMat);
-      t3d.dentinGroup.add(rMesh);
-
-      const cemMesh = new THREE.Mesh(createTaperedRootGeometry(rDef, 1.055, rootLenMult * 0.99), cementumMat);
-      cemMesh.position.y = -0.04;
-      t3d.dentinGroup.add(cemMesh);
-    });
-
-    // 3. DENTAL PULP CHAMBER, PULP HORNS & ROOT CANALS
-    const pulpCol = isPulpitis ? 0xFF1744 : (isPeriapical ? 0x6B4F4B : (isResorp ? 0xFB7185 : 0xE11D48));
-    const pulpEmissive = isPulpitis ? 0x990022 : (isResorp ? 0x881337 : 0x4C0519);
-    const pulpScale = isDev ? 0.42 : 1.0; // Obliterated narrow pulp in Dentinogenesis Imperfecta
-
-    const pulpMat = new THREE.MeshStandardMaterial({
-      color: pulpCol,
-      emissive: pulpEmissive,
-      emissiveIntensity: isPulpitis ? 0.85 : 0.42,
+    // 3. UNIFIED ORGANIC PULP CHAMBER + PULP HORNS + ROOT CANALS + NEUROVASCULAR BUNDLE
+    const pulpScale = isDev ? 0.44 : 1.0; // Obliterated narrow pulp in Dentinogenesis Imperfecta
+    const pulpMat = new THREE.MeshPhysicalMaterial({
+      vertexColors: true,
       roughness: 0.28,
-      metalness: 0.08
+      clearcoat: 0.45,
+      emissive: isPulpitis ? 0x6B0018 : (isResorp ? 0x5E0B22 : 0x2A040E),
+      emissiveIntensity: isPulpitis ? 0.72 : 0.28,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide
     });
 
-    const chamberGeo = new THREE.SphereGeometry(0.28 * pulpScale, 24, 18);
-    chamberGeo.scale(prof.dims.md * 1.05, prof.dims.ch * 0.82, prof.dims.bl * 0.88);
-    const chamberMesh = new THREE.Mesh(chamberGeo, pulpMat);
-    chamberMesh.position.y = prof.dims.ch * 0.28;
-    t3d.pulpGroup.add(chamberMesh);
-
-    // Pulp horns projecting toward cusps/mamelons
-    (prof.pulpHorns || []).forEach(([hx, hy, hz]) => {
-      const hornGeo = new THREE.ConeGeometry(0.065 * pulpScale, 0.24 * pulpScale, 14);
-      const horn = new THREE.Mesh(hornGeo, pulpMat);
-      horn.position.set(hx * 0.82, hy * prof.dims.ch * 0.82, hz * 0.82);
-      t3d.pulpGroup.add(horn);
+    const pulpChamberGeo = createAnatomicalCrownGeometry(prof, {
+      scaleXY: 0.46 * pulpScale,
+      scaleY: 0.56 * pulpScale,
+      isPulp: true,
+      pathMode
     });
+    const pulpChamberMesh = new THREE.Mesh(pulpChamberGeo, pulpMat);
+    pulpChamberMesh.position.y = prof.dims.ch * 0.06;
+    t3d.pulpGroup.add(pulpChamberMesh);
 
-    // Root Canals
     (prof.canals || []).forEach((cDef) => {
-      const cGeo = createTaperedRootGeometry(
-        { x: cDef.x, z: cDef.z, tipX: cDef.tipX, tipZ: cDef.tipZ, rTop: 0.062 * pulpScale, rTip: 0.022 * pulpScale, len: cDef.len * rootLenMult, sx: 1, sz: 1 },
-        1.0,
-        1.0
+      const cGeo = createOrganicRootGeometry(
+        { x: cDef.x, z: cDef.z, tipX: cDef.tipX, tipZ: cDef.tipZ, rTop: 0.056 * pulpScale, rTip: 0.018 * pulpScale, len: cDef.len, sx: 1, sz: 1 },
+        { isCanal: true, lenScale: rootLenMult, pathMode }
       );
-      const cMesh = new THREE.Mesh(cGeo, pulpMat);
-      cMesh.position.y = 0.06;
-      t3d.pulpGroup.add(cMesh);
+      t3d.pulpGroup.add(new THREE.Mesh(cGeo, pulpMat));
+      addNeurovascularFilaments(t3d.pulpGroup, cDef, rootLenMult, pulpScale);
     });
 
-    // 4. ALVEOLAR BONE SOCKET & PDL COLLAR
-    const boneMat = new THREE.MeshStandardMaterial({
-      color: 0xDFC7A5,
-      roughness: 0.72,
-      transparent: true,
-      opacity: 0.34,
-      side: THREE.DoubleSide,
-      clippingPlanes: clipArr,
-      depthWrite: false
-    });
-    const sockGeo = new THREE.CylinderGeometry(prof.dims.md * 0.78, prof.dims.md * 0.62, prof.dims.rh * 1.05, 32, 1, false);
-    sockGeo.scale(1.0, 1.0, prof.dims.bl / prof.dims.md);
-    const sockMesh = new THREE.Mesh(sockGeo, boneMat);
-    sockMesh.position.y = -prof.dims.rh * 0.58;
-    t3d.socketGroup.add(sockMesh);
-
-    const pdlMat = new THREE.MeshBasicMaterial({
-      color: 0x38BDF8,
-      transparent: true,
-      opacity: 0.28,
-      wireframe: true,
-      clippingPlanes: clipArr
-    });
-    const pdlGeo = new THREE.CylinderGeometry(prof.dims.md * 0.48, prof.dims.md * 0.30, prof.dims.rh * 0.88, 20, 6, true);
-    pdlGeo.scale(1.0, 1.0, prof.dims.bl / prof.dims.md);
-    const pdlMesh = new THREE.Mesh(pdlGeo, pdlMat);
-    pdlMesh.position.y = -prof.dims.rh * 0.50;
-    t3d.socketGroup.add(pdlMesh);
+    // 4. REALISTIC SCALLOPED GINGIVA, ALVEOLAR BONE & PDL FIBERS
+    buildRealisticPeriodontium(prof, clipArr);
     t3d.socketGroup.visible = t3d.showSocket;
 
-    // 5. 3D HISTOPATHOLOGY LESION OVERLAYS
+    // 5. ORGANIC 3D HISTOPATHOLOGY LESIONS
     const [cx, cy, cz] = prof.cariesPos;
     if (pathMode === "caries" || pathMode === "pulpitis") {
-      // Enamel demineralization lesion
-      const enamLesionMat = new THREE.MeshStandardMaterial({
-        color: 0x78350F,
-        roughness: 0.82,
-        emissive: 0x2E1002,
-        emissiveIntensity: 0.25,
+      // Organic irregular carious dentin spread beneath DEJ (NO geometric cone!)
+      const carMat = new THREE.MeshStandardMaterial({
+        color: pathMode === "pulpitis" ? 0x5C1A0B : 0x6E3B0E,
+        roughness: 0.88,
+        bumpMap: tex.boneMap,
+        bumpScale: 0.02,
+        transparent: true,
+        opacity: 0.90,
         clippingPlanes: clipArr
       });
-      const outerCone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.24, 18), enamLesionMat);
-      outerCone.position.set(cx, cy + 0.08, cz);
-      t3d.pathGroup.add(outerCone);
+      const dentCar = createOrganicBlobMesh(0.18, 0.24, carMat, 24);
+      dentCar.scale.set(1.25, pathMode === "pulpitis" ? 1.55 : 1.05, 1.15);
+      dentCar.position.set(cx * 0.72, cy - (pathMode === "pulpitis" ? 0.18 : 0.11), cz * 0.72);
+      t3d.pathGroup.add(dentCar);
 
-      // Dentinal spread cone (base at DEJ, pointing to pulp horn)
-      const dentLesionMat = new THREE.MeshStandardMaterial({
-        color: pathMode === "pulpitis" ? 0xB91C1C : 0xD97706,
-        emissive: pathMode === "pulpitis" ? 0x7F1D1D : 0x78350F,
-        emissiveIntensity: 0.42,
-        transparent: true,
-        opacity: 0.86
-      });
-      const innerCone = new THREE.Mesh(new THREE.ConeGeometry(0.24, pathMode === "pulpitis" ? 0.54 : 0.34, 18), dentLesionMat);
-      innerCone.rotation.x = Math.PI;
-      innerCone.position.set(cx * 0.72, cy - (pathMode === "pulpitis" ? 0.16 : 0.08), cz * 0.72);
-      t3d.pathGroup.add(innerCone);
+      // Suppurative yellowish-white coronal microabscess inside exposed pulp horn in Acute Pulpitis
+      if (pathMode === "pulpitis") {
+        const pusMat = new THREE.MeshStandardMaterial({
+          color: 0xFDE08D,
+          emissive: 0xB45309,
+          emissiveIntensity: 0.45,
+          roughness: 0.35
+        });
+        const abscess = createOrganicBlobMesh(0.13, 0.28, pusMat, 20);
+        abscess.position.set(cx * 0.55, prof.dims.ch * 0.40, cz * 0.55);
+        t3d.pathGroup.add(abscess);
+      }
     }
 
     if (pathMode === "periapical") {
-      // Translucent Radicular Cyst sac enveloping the primary/first root apex
+      // Organic multi-lobulated vascular Radicular Cyst fibrous sac (NO wireframe!)
       const r0 = prof.roots[0];
       const cystMat = new THREE.MeshPhysicalMaterial({
-        color: 0xF43F5E,
-        emissive: 0x881337,
-        emissiveIntensity: 0.45,
-        roughness: 0.25,
+        map: tex.cystMap,
+        bumpMap: tex.cystMap,
+        bumpScale: 0.024,
+        color: 0xDF7A88,
+        roughness: 0.36,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.24,
         transparent: true,
-        opacity: 0.52,
-        side: THREE.DoubleSide
+        opacity: 0.82,
+        side: THREE.DoubleSide,
+        clippingPlanes: clipArr
       });
-      const cystSac = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 22), cystMat);
-      cystSac.position.set(r0.tipX, -r0.len - 0.14, r0.tipZ);
+      const cystSac = createOrganicBlobMesh(0.42, 0.16, cystMat, 36);
+      cystSac.scale.set(1.08, 0.96, 1.02);
+      cystSac.position.set(r0.tipX, -r0.len - 0.16, r0.tipZ);
       t3d.pathGroup.add(cystSac);
 
-      // Epithelial inner lining ring
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0xF5DF9A, wireframe: true, transparent: true, opacity: 0.42 });
-      const cystWall = new THREE.Mesh(new THREE.SphereGeometry(0.49, 18, 14), ringMat);
-      cystWall.position.copy(cystSac.position);
-      t3d.pathGroup.add(cystWall);
+      // Inner fluid-filled lumen visible when sliced by Cutaway
+      const lumenMat = new THREE.MeshStandardMaterial({ color: 0xF7E4B2, roughness: 0.5, transparent: true, opacity: 0.65, clippingPlanes: clipArr });
+      const lumen = createOrganicBlobMesh(0.27, 0.12, lumenMat, 24);
+      lumen.position.copy(cystSac.position);
+      t3d.pathGroup.add(lumen);
     }
 
     if (pathMode === "resorption") {
-      // Internal Resorption ("Pink Tooth of Mummery") ballooning coronal pulp
-      const pinkMat = new THREE.MeshStandardMaterial({
-        color: 0xFB7185,
-        emissive: 0xE11D48,
-        emissiveIntensity: 0.72,
-        roughness: 0.25,
+      // Internal Resorption ("Pink Tooth of Mummery"): organic vascular granulation mass expanding coronal pulp
+      const pinkMat = new THREE.MeshPhysicalMaterial({
+        map: tex.cystMap,
+        color: 0xE11D48,
+        emissive: 0x9F1239,
+        emissiveIntensity: 0.65,
+        roughness: 0.28,
+        clearcoat: 0.55,
         transparent: true,
-        opacity: 0.90
+        opacity: 0.92
       });
-      const balloon = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 18), pinkMat);
-      balloon.position.set(0, prof.dims.ch * 0.42, 0.04);
-      t3d.pathGroup.add(balloon);
-
-      // External Apical Blunting Craters
-      const craterMat = new THREE.MeshStandardMaterial({ color: 0xE11D48, roughness: 0.65 });
-      prof.roots.forEach((rDef) => {
-        const apexCrater = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), craterMat);
-        apexCrater.position.set(rDef.tipX, -rDef.len * rootLenMult, rDef.tipZ);
-        t3d.pathGroup.add(apexCrater);
-      });
+      const granulation = createOrganicBlobMesh(0.30, 0.20, pinkMat, 28);
+      granulation.scale.set(prof.dims.md * 0.9, 1.0, prof.dims.bl * 0.85);
+      granulation.position.set(0, prof.dims.ch * 0.42, 0.04);
+      t3d.pathGroup.add(granulation);
     }
 
-    // Center the whole tooth vertically so rotation pivots cleanly around the CEJ / mid-tooth
-    t3d.rootGroup.position.y = (prof.dims.rh - prof.dims.ch) * 0.26;
+    // Center whole tooth nicely around pivot
+    t3d.rootGroup.position.y = (prof.dims.rh - prof.dims.ch) * 0.24;
     applyLayerOffsets();
 
     // Update 3D Anatomical & Histopathology Pin Anchors
     const firstRoot = prof.roots[0];
     t3d.pinAnchors = [
-      { id: "enamel", label: "Enamel & DEJ", pos: new THREE.Vector3(prof.dims.md * 0.48, prof.dims.ch * 0.78, prof.dims.bl * 0.22), isPath: false },
-      { id: "dentin", label: "Tubular Dentin", pos: new THREE.Vector3(-prof.dims.md * 0.44, prof.dims.ch * 0.34, prof.dims.bl * 0.16), isPath: false },
-      { id: "pulp", label: `Pulp (${prof.canals.length} Canal${prof.canals.length > 1 ? "s" : ""})`, pos: new THREE.Vector3(0.04, prof.dims.ch * 0.26, 0.04), isPath: false },
-      { id: "apex", label: "Cementum & Apex", pos: new THREE.Vector3(firstRoot.tipX, -firstRoot.len * rootLenMult * 0.85, firstRoot.tipZ), isPath: false }
+      { id: "enamel", label: "Enamel & DEJ", pos: new THREE.Vector3(prof.dims.md * 0.46, prof.dims.ch * 0.72, prof.dims.bl * 0.22), isPath: false },
+      { id: "dentin", label: "Tubular Dentin", pos: new THREE.Vector3(-prof.dims.md * 0.42, prof.dims.ch * 0.30, prof.dims.bl * 0.16), isPath: false },
+      { id: "pulp", label: `Pulp (${prof.canals.length} Canal${prof.canals.length > 1 ? "s" : ""})`, pos: new THREE.Vector3(0.04, prof.dims.ch * 0.28, 0.04), isPath: false },
+      { id: "apex", label: "Cementum & Apex", pos: new THREE.Vector3(firstRoot.tipX, -firstRoot.len * rootLenMult * 0.84, firstRoot.tipZ), isPath: false }
     ];
 
     if (pathMode === "caries") {
-      t3d.pinAnchors.push({ id: "lesion", label: "Caries Cone (DEJ Spread)", pos: new THREE.Vector3(cx, cy + 0.14, cz), isPath: true });
+      t3d.pinAnchors.push({ id: "lesion", label: "Caries Cavitation & DEJ Spread", pos: new THREE.Vector3(cx, cy + 0.08, cz), isPath: true });
     } else if (pathMode === "pulpitis") {
-      t3d.pinAnchors.push({ id: "lesion", label: "Pulpal Microabscess", pos: new THREE.Vector3(cx * 0.6, cy, cz * 0.6), isPath: true });
+      t3d.pinAnchors.push({ id: "lesion", label: "Pulpal Microabscess", pos: new THREE.Vector3(cx * 0.55, prof.dims.ch * 0.42, cz * 0.55), isPath: true });
     } else if (pathMode === "periapical") {
-      t3d.pinAnchors.push({ id: "lesion", label: "Radicular Cyst Sac", pos: new THREE.Vector3(firstRoot.tipX, -firstRoot.len - 0.14, firstRoot.tipZ), isPath: true });
+      t3d.pinAnchors.push({ id: "lesion", label: "Radicular Cyst Capsule", pos: new THREE.Vector3(firstRoot.tipX, -firstRoot.len - 0.16, firstRoot.tipZ), isPath: true });
     } else if (pathMode === "developmental") {
-      t3d.pinAnchors.push({ id: "lesion", label: "Hypoplastic Enamel & Flat DEJ", pos: new THREE.Vector3(0, prof.dims.ch * 0.62, prof.dims.bl * 0.44), isPath: true });
+      t3d.pinAnchors.push({ id: "lesion", label: "Hypoplastic Enamel & Flat DEJ", pos: new THREE.Vector3(0, prof.dims.ch * 0.58, prof.dims.bl * 0.44), isPath: true });
     } else if (pathMode === "resorption") {
       t3d.pinAnchors.push({ id: "lesion", label: "Pink Tooth Resorption", pos: new THREE.Vector3(0, prof.dims.ch * 0.44, 0.18), isPath: true });
     }
@@ -1376,16 +1995,15 @@
 
   function applyLayerOffsets() {
     if (!t3d.enamelGroup) return;
-    t3d.enamelGroup.position.y = t3d.exploded ? 0.68 : 0;
-    t3d.pulpGroup.position.x = t3d.exploded ? 0.56 : 0;
+    t3d.enamelGroup.position.y = t3d.exploded ? 0.64 : 0;
+    t3d.pulpGroup.position.x = t3d.exploded ? 0.58 : 0;
     if (t3d.socketGroup) t3d.socketGroup.visible = t3d.showSocket;
   }
 
   function updateMaterialsAndClipping() {
     if (!t3d.rootGroup) return;
-    // Map slice slider 0..100 to clip plane Z from +1.35 down to 0.0 (mid-sagittal slice)
     if (t3d.clipPlane) {
-      const sliceZ = 1.35 - (t3d.sliceLevel / 100) * 1.35;
+      const sliceZ = 1.25 - (t3d.sliceLevel / 100) * 1.25;
       t3d.clipPlane.constant = sliceZ;
     }
     const clipArr = t3d.sliceLevel > 0 ? [t3d.clipPlane] : [];
@@ -1393,15 +2011,15 @@
     t3d.enamelGroup.traverse((obj) => {
       if (obj.isMesh && obj.material) {
         obj.material.opacity = t3d.enamelOpacity;
-        obj.material.depthWrite = t3d.enamelOpacity > 0.86;
+        obj.material.depthWrite = t3d.enamelOpacity > 0.88;
         obj.material.clippingPlanes = clipArr;
         obj.material.needsUpdate = true;
       }
     });
     t3d.dentinGroup.traverse((obj) => {
       if (obj.isMesh && obj.material) {
-        obj.material.opacity = obj.material.color.getHex() === 0xD4B262 ? Math.min(0.85, t3d.dentinOpacity * 0.85) : t3d.dentinOpacity;
-        obj.material.depthWrite = t3d.dentinOpacity > 0.86;
+        obj.material.opacity = t3d.dentinOpacity;
+        obj.material.depthWrite = t3d.dentinOpacity > 0.88;
         obj.material.clippingPlanes = clipArr;
         obj.material.needsUpdate = true;
       }
@@ -1412,10 +2030,16 @@
         obj.material.needsUpdate = true;
       }
     });
+    t3d.pathGroup.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        obj.material.clippingPlanes = clipArr;
+        obj.material.needsUpdate = true;
+      }
+    });
   }
 
   // =========================================================================
-  // 4. 3D PIN PROJECTION & SCENE ANIMATION LOOP
+  // 4. 3D PIN PROJECTION & CLINICAL STUDIO LIGHTING LOOP
   // =========================================================================
   function buildPinDomElements() {
     const layer = document.getElementById("t3d-pins-layer");
@@ -1443,8 +2067,8 @@
       const el = layer.querySelector(`[data-t3d-pin="${p.id}"]`);
       if (!el) return;
       tmp.copy(p.pos);
-      if (p.id === "enamel" && t3d.exploded) tmp.y += 0.68;
-      if (p.id === "pulp" && t3d.exploded) tmp.x += 0.56;
+      if (p.id === "enamel" && t3d.exploded) tmp.y += 0.64;
+      if (p.id === "pulp" && t3d.exploded) tmp.x += 0.58;
       t3d.rootGroup.localToWorld(tmp);
       tmp.project(t3d.camera);
 
@@ -1469,34 +2093,41 @@
     const h = host.clientHeight || 460;
 
     t3d.scene = new THREE.Scene();
-    t3d.camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 100);
+    t3d.envMap = createDentalStudioEnvMap();
+    t3d.scene.environment = t3d.envMap;
+
+    t3d.camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 100);
 
     t3d.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     t3d.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     t3d.renderer.setSize(w, h);
     t3d.renderer.localClippingEnabled = true;
     t3d.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    t3d.renderer.toneMappingExposure = 1.12;
+    t3d.renderer.toneMappingExposure = 1.06;
     host.innerHTML = "";
     host.appendChild(t3d.renderer.domElement);
 
-    // Studio Dental Lighting Rig
-    const hemi = new THREE.HemisphereLight(0xFFFBF0, 0x1E293B, 1.05);
+    // Clinical Macro Dental Photography 4-Point Lighting Rig
+    const hemi = new THREE.HemisphereLight(0xFFFDF5, 0x26344D, 0.92);
     t3d.scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xFFF8E7, 1.35);
-    keyLight.position.set(4.5, 6.0, 5.5);
+    const keyLight = new THREE.DirectionalLight(0xFFF9EC, 1.38);
+    keyLight.position.set(4.2, 5.8, 5.2);
     t3d.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x7DD3FC, 0.85);
-    rimLight.position.set(-5.0, 3.0, -4.5);
+    const fillLight = new THREE.DirectionalLight(0xE0F2FE, 0.62);
+    fillLight.position.set(-4.6, 2.4, 3.4);
+    t3d.scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xFFF4DC, 0.78);
+    rimLight.position.set(-2.5, 4.5, -5.2);
     t3d.scene.add(rimLight);
 
-    const goldFill = new THREE.DirectionalLight(0xF5DF9A, 0.45);
-    goldFill.position.set(2.0, -4.5, 3.0);
-    t3d.scene.add(goldFill);
+    const bounceLight = new THREE.DirectionalLight(0xE8CFA0, 0.35);
+    bounceLight.position.set(1.5, -4.5, 2.5);
+    t3d.scene.add(bounceLight);
 
-    t3d.clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.35);
+    t3d.clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.25);
     t3d.rootGroup = new THREE.Group();
     t3d.enamelGroup = new THREE.Group();
     t3d.dentinGroup = new THREE.Group();
@@ -1506,7 +2137,7 @@
     t3d.rootGroup.add(t3d.enamelGroup, t3d.dentinGroup, t3d.pulpGroup, t3d.socketGroup, t3d.pathGroup);
     t3d.scene.add(t3d.rootGroup);
 
-    // Pointer Orbit + Pinch Zoom Controls
+    // Pointer 360° Orbit + Pinch Zoom Controls
     const stage = document.getElementById("t3d-stage");
     const pointers = new Map();
     let prevPinchDist = 0;
@@ -1532,12 +2163,12 @@
         t3d.autoRotate = false;
         syncControlButtons();
         t3d.targetYaw -= dx * 0.0085;
-        t3d.targetPitch = Math.max(-1.38, Math.min(1.38, t3d.targetPitch + dy * 0.0085));
+        t3d.targetPitch = clamp(t3d.targetPitch + dy * 0.0085, -1.40, 1.40);
       } else if (pointers.size === 2) {
         const pts = Array.from(pointers.values());
         const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         if (prevPinchDist > 0) {
-          t3d.targetDist = Math.max(2.6, Math.min(8.5, t3d.targetDist * (prevPinchDist / Math.max(10, d))));
+          t3d.targetDist = clamp(t3d.targetDist * (prevPinchDist / Math.max(10, d)), 2.5, 8.2);
         }
         prevPinchDist = d;
       }
@@ -1551,10 +2182,9 @@
     stage.addEventListener("pointercancel", dropPointer);
     stage.addEventListener("wheel", (e) => {
       e.preventDefault();
-      t3d.targetDist = Math.max(2.6, Math.min(8.5, t3d.targetDist * (e.deltaY > 0 ? 1.09 : 0.92)));
+      t3d.targetDist = clamp(t3d.targetDist * (e.deltaY > 0 ? 1.09 : 0.92), 2.5, 8.2);
     }, { passive: false });
 
-    // Responsive Resize
     window.addEventListener("resize", () => {
       if (!t3d.renderer || !host) return;
       const nw = host.clientWidth || 640;
@@ -1568,9 +2198,8 @@
 
     function animate() {
       t3d.rafId = requestAnimationFrame(animate);
-      if (t3d.autoRotate) t3d.targetYaw += 0.0055;
+      if (t3d.autoRotate) t3d.targetYaw += 0.0048;
 
-      // Smooth damped interpolation
       t3d.yaw += (t3d.targetYaw - t3d.yaw) * 0.12;
       t3d.pitch += (t3d.targetPitch - t3d.pitch) * 0.12;
       t3d.dist += (t3d.targetDist - t3d.dist) * 0.12;
@@ -1581,12 +2210,13 @@
         Math.sin(t3d.pitch) * t3d.dist,
         Math.cos(t3d.yaw) * cp * t3d.dist
       );
-      t3d.camera.lookAt(0, -0.05, 0);
+      t3d.camera.lookAt(0, -0.04, 0);
 
-      // Gentle pulse on inflamed pulpitis or pink-tooth resorption
       if ((t3d.pathology === "pulpitis" || t3d.pathology === "resorption") && t3d.pulpGroup) {
-        const pulse = 0.55 + 0.35 * Math.sin(performance.now() * 0.006);
-        t3d.pulpGroup.traverse((o) => { if (o.isMesh && o.material) o.material.emissiveIntensity = pulse; });
+        const pulse = 0.45 + 0.32 * Math.sin(performance.now() * 0.0055);
+        t3d.pulpGroup.traverse((o) => {
+          if (o.isMesh && o.material && o.material.vertexColors) o.material.emissiveIntensity = pulse;
+        });
       }
 
       t3d.renderer.render(t3d.scene, t3d.camera);
