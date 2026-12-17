@@ -662,25 +662,88 @@
   const PERM_TEETH = buildPermanentTeeth();
   const DECID_TEETH = buildDeciduousTeeth();
 
-  // Clinical Charting Status Definitions
+  // =========================================================================
+  // 1B. SURFACE-LEVEL DMFT / DMFS & PRIMARY dft / dfs SCORING ENGINE
+  //     Grounded in Soben Peter's Public Health Dentistry & WHO Criteria
+  // =========================================================================
+  if (!document.getElementById("cbds-od-surf-styles")) {
+    const st = document.createElement("style");
+    st.id = "cbds-od-surf-styles";
+    st.textContent = `
+      .od-surf-poly {
+        cursor: pointer;
+        transition: filter 0.14s ease, opacity 0.14s ease, fill 0.14s ease;
+      }
+      .od-surf-poly:hover {
+        filter: brightness(1.08) drop-shadow(0 0 6px rgba(212, 175, 55, 0.55));
+      }
+      .od-surf-chip {
+        transition: all 0.14s ease;
+      }
+      .od-score-card {
+        background: linear-gradient(135deg, #0B1324 0%, #12203A 100%);
+        border: 1.5px solid rgba(200, 150, 46, 0.48);
+        border-radius: 16px;
+        color: #FAF6EE;
+      }
+      .od-score-card.is-primary {
+        border-color: rgba(56, 189, 248, 0.55);
+      }
+      .od-brush-active {
+        box-shadow: 0 0 0 2px #0F1C36, 0 6px 14px -6px rgba(15, 28, 54, 0.45) !important;
+        transform: translateY(-1px);
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
   const CHART_STATUS = {
-    caries:  { label: "Carious (D)",    fill: "#FCA5A5", stroke: "#DC2626", badgeBg: "bg-rose-500/15 text-rose-700 border-rose-500/40" },
-    filled:  { label: "Restored (F)",   fill: "#93C5FD", stroke: "#1D4ED8", badgeBg: "bg-blue-500/15 text-blue-800 border-blue-500/40" },
-    missing: { label: "Missing (M)",    fill: "#334155", stroke: "#94A3B8", badgeBg: "bg-slate-500/20 text-slate-700 border-slate-500/40" },
-    rct:     { label: "RCT / Endo",     fill: "#FDE68A", stroke: "#B45309", badgeBg: "bg-amber-500/18 text-amber-800 border-amber-500/45" },
-    crown:   { label: "Crown / FPD",    fill: "#A7F3D0", stroke: "#047857", badgeBg: "bg-emerald-500/15 text-emerald-800 border-emerald-500/40" }
+    caries:  { label: "Decayed (D)",      short: "D", fill: "#F87171", stroke: "#B91C1C", badgeBg: "bg-rose-500/15 text-rose-700 border-rose-500/40" },
+    filled:  { label: "Filled (F)",       short: "F", fill: "#60A5FA", stroke: "#1D4ED8", badgeBg: "bg-blue-500/15 text-blue-800 border-blue-500/40" },
+    missing: { label: "Missing (M)",      short: "M", fill: "#334155", stroke: "#94A3B8", badgeBg: "bg-slate-500/20 text-slate-700 border-slate-500/40" },
+    crown:   { label: "Full Crown (F)",   short: "C", fill: "#34D399", stroke: "#047857", badgeBg: "bg-emerald-500/15 text-emerald-800 border-emerald-500/40" },
+    rct:     { label: "RCT / Endo",       short: "R", fill: "#FDE68A", stroke: "#B45309", badgeBg: "bg-amber-500/18 text-amber-800 border-amber-500/45" }
   };
 
+  // Standard Surface Rules: Anteriors (pos 1-3) = 4 surfaces (M, D, F, L); Posteriors (pos 4-8) = 5 surfaces (M, D, B, L, O)
+  function isPosteriorTooth(tooth) {
+    return tooth.pos >= 4;
+  }
+
+  function getToothSurfaces(tooth) {
+    const isUpper = tooth.arch === "upper";
+    if (isPosteriorTooth(tooth)) {
+      return [
+        { key: "O", name: "Occlusal" },
+        { key: "M", name: "Mesial" },
+        { key: "D", name: "Distal" },
+        { key: "B", name: "Buccal" },
+        { key: "L", name: isUpper ? "Palatal" : "Lingual" }
+      ];
+    }
+    return [
+      { key: "M", name: "Mesial" },
+      { key: "D", name: "Distal" },
+      { key: "F", name: "Facial / Labial" },
+      { key: "L", name: isUpper ? "Palatal" : "Lingual" }
+    ];
+  }
+
+  function getToothSurfaceCount(tooth) {
+    return isPosteriorTooth(tooth) ? 5 : 4;
+  }
+
   // =========================================================================
-  // 2. ODONTOGRAM STATE
+  // 2. ODONTOGRAM & SURFACE CHARTING STATE (WITH LEGACY STORAGE MIGRATION)
   // =========================================================================
   const odState = {
-    dentition: "permanent", // "permanent" | "deciduous"
-    notation: "fdi",        // "fdi" | "universal" | "palmer"
-    mode: "inspect",        // "inspect" | "chart" | "quiz"
-    brush: "caries",        // "caries" | "filled" | "missing" | "rct" | "crown" | "clear"
+    dentition: "permanent",     // "permanent" (DMFT/DMFS) | "deciduous" (dft/dfs)
+    includeThirdMolars: false,  // false = 28-tooth Std WHO (DMFT/28, DMFS/128); true = 32-tooth (DMFT/32, DMFS/148)
+    notation: "fdi",            // "fdi" | "universal" | "palmer"
+    mode: "inspect",            // "inspect" | "chart" | "quiz"
+    brush: "caries",            // "caries" | "filled" | "missing" | "crown" | "rct" | "clear"
     selectedId: "16",
-    chartMarks: {},         // { "16": "caries", ... }
+    chartData: {},              // { "16": { whole: null|"missing"|"crown", rct: false, surfaces: { O:"caries", M:"filled" } } }
     quizTarget: null,
     quizPrompt: "",
     quizStreak: 0,
@@ -689,14 +752,63 @@
     quizFlashOk: false
   };
 
+  function normalizeRecord(raw, toothId) {
+    if (!raw) return null;
+    if (typeof raw === "string") {
+      // Seamless migration from older whole-tooth format
+      const pos = Number(String(toothId || "16")[1]) || 6;
+      const defKey = pos >= 4 ? "O" : "F";
+      if (raw === "missing") return { whole: "missing", rct: false, surfaces: {} };
+      if (raw === "crown") return { whole: "crown", rct: false, surfaces: {} };
+      if (raw === "rct") return { whole: null, rct: true, surfaces: {} };
+      if (raw === "caries" || raw === "filled") return { whole: null, rct: false, surfaces: { [defKey]: raw } };
+      return null;
+    }
+    if (typeof raw === "object") {
+      return {
+        whole: raw.whole === "missing" || raw.whole === "crown" ? raw.whole : null,
+        rct: Boolean(raw.rct),
+        surfaces: raw.surfaces && typeof raw.surfaces === "object" ? Object.assign({}, raw.surfaces) : {}
+      };
+    }
+    return null;
+  }
+
+  function pruneRecord(toothId) {
+    const rec = odState.chartData[toothId];
+    if (!rec) return;
+    const hasSurf = rec.surfaces && Object.keys(rec.surfaces).length > 0;
+    if (!rec.whole && !rec.rct && !hasSurf) delete odState.chartData[toothId];
+  }
+
+  function ensureRecord(toothId) {
+    if (!odState.chartData[toothId]) {
+      odState.chartData[toothId] = { whole: null, rct: false, surfaces: {} };
+    }
+    return odState.chartData[toothId];
+  }
+
   try {
-    const savedMarks = JSON.parse(localStorage.getItem("cbds_od_marks") || "{}");
-    if (savedMarks && typeof savedMarks === "object") odState.chartMarks = savedMarks;
+    const savedV2 = JSON.parse(localStorage.getItem("cbds_od_marks_v2") || "null");
+    if (savedV2 && typeof savedV2 === "object") {
+      Object.keys(savedV2).forEach((k) => {
+        const norm = normalizeRecord(savedV2[k], k);
+        if (norm) odState.chartData[k] = norm;
+      });
+    } else {
+      const legacy = JSON.parse(localStorage.getItem("cbds_od_marks") || "{}");
+      if (legacy && typeof legacy === "object") {
+        Object.keys(legacy).forEach((k) => {
+          const norm = normalizeRecord(legacy[k], k);
+          if (norm) odState.chartData[k] = norm;
+        });
+      }
+    }
   } catch (e) {}
 
   function saveMarks() {
     try {
-      localStorage.setItem("cbds_od_marks", JSON.stringify(odState.chartMarks));
+      localStorage.setItem("cbds_od_marks_v2", JSON.stringify(odState.chartData));
     } catch (e) {}
   }
 
@@ -722,51 +834,202 @@
     if (typeof showToast === "function") showToast(msg);
   }
 
+  // Evaluate a single tooth's exact DMFT/DMFS or dft/dfs contribution
+  function evalToothContribution(tooth) {
+    const isPerm = tooth.dentition === "permanent";
+    const excluded3rd = isPerm && !odState.includeThirdMolars && tooth.pos === 8;
+    const rec = odState.chartData[tooth.id];
+    const surfs = getToothSurfaces(tooth);
+    const nSurf = surfs.length;
+
+    const base = {
+      excluded3rd,
+      dT: 0, mT: 0, fT: 0,
+      dS: 0, mS: 0, fS: 0,
+      exfoliated: 0,
+      rct: Boolean(rec && rec.rct),
+      crown: Boolean(rec && rec.whole === "crown"),
+      missing: Boolean(rec && rec.whole === "missing"),
+      hasAny: false,
+      summaryTags: []
+    };
+    if (!rec) return base;
+
+    const sMap = rec.surfaces || {};
+    if (rec.whole === "missing") {
+      base.hasAny = true;
+      if (isPerm) {
+        base.mT = 1;
+        base.mS = nSurf; // 4 MS anterior, 5 MS posterior
+        base.summaryTags.push(`Missing (${nSurf} MS)`);
+      } else {
+        base.exfoliated = 1;
+        base.summaryTags.push("Exfoliated / Absent (0 dft/dfs)");
+      }
+      return base;
+    }
+
+    if (rec.whole === "crown") {
+      base.hasAny = true;
+      const dCount = surfs.filter((s) => sMap[s.key] === "caries").length;
+      if (dCount > 0) {
+        base.dT = 1;
+        base.dS = dCount;
+        base.fS = nSurf - dCount;
+        base.summaryTags.push(`Crown + Secondary Caries (${dCount} ${isPerm ? "DS" : "ds"}, ${nSurf - dCount} ${isPerm ? "FS" : "fs"})`);
+      } else {
+        base.fT = 1;
+        base.fS = nSurf;
+        base.summaryTags.push(`Full Crown (${nSurf} ${isPerm ? "FS" : "fs"})`);
+      }
+      return base;
+    }
+
+    const dKeys = [], fKeys = [];
+    surfs.forEach((s) => {
+      if (sMap[s.key] === "caries") dKeys.push(s.key);
+      else if (sMap[s.key] === "filled") fKeys.push(s.key);
+    });
+
+    base.dS = dKeys.length;
+    base.fS = fKeys.length;
+    if (dKeys.length > 0) base.dT = 1;      // Tooth-level hierarchy: Decayed takes precedence over Filled
+    else if (fKeys.length > 0) base.fT = 1;
+
+    if (dKeys.length) base.summaryTags.push(`${dKeys.join(",")} (${isPerm ? "DS" : "ds"})`);
+    if (fKeys.length) base.summaryTags.push(`${fKeys.join(",")} (${isPerm ? "FS" : "fs"})`);
+    if (rec.rct) base.summaryTags.push("RCT");
+    base.hasAny = dKeys.length > 0 || fKeys.length > 0 || base.rct;
+    return base;
+  }
+
+  function computeIndexStats() {
+    const list = getActiveList();
+    const isPerm = odState.dentition === "permanent";
+    let dT = 0, mT = 0, fT = 0;
+    let dS = 0, mS = 0, fS = 0;
+    let exfoliated = 0, rct = 0, crown = 0;
+    const chartedRows = [];
+
+    list.forEach((t) => {
+      const c = evalToothContribution(t);
+      if (c.hasAny) {
+        chartedRows.push({ tooth: t, c });
+      }
+      if (c.excluded3rd) return;
+      dT += c.dT; mT += c.mT; fT += c.fT;
+      dS += c.dS; mS += c.mS; fS += c.fS;
+      exfoliated += c.exfoliated;
+      if (c.rct) rct += 1;
+      if (c.crown) crown += 1;
+    });
+
+    if (isPerm) {
+      const maxT = odState.includeThirdMolars ? 32 : 28;
+      const maxS = odState.includeThirdMolars ? 148 : 128;
+      return {
+        isPerm: true,
+        toothTotal: dT + mT + fT, dT, mT, fT, maxT,
+        surfTotal: dS + mS + fS, dS, mS, fS, maxS,
+        exfoliated: 0, rct, crown, chartedRows
+      };
+    }
+    return {
+      isPerm: false,
+      toothTotal: dT + fT, dT, mT: 0, fT, maxT: 20,
+      surfTotal: dS + fS, dS, mS: 0, fS, maxS: 88,
+      exfoliated, rct, crown, chartedRows
+    };
+  }
+
   // =========================================================================
-  // 3. ANATOMICAL PARABOLIC ARCH SVG GENERATOR
+  // 3. ANATOMICAL PARABOLIC ARCH SVG GENERATOR (WITH MINI SURFACE SEGMENTS)
   // =========================================================================
   function getCrownShapePath(tooth) {
     const isPerm = tooth.dentition === "permanent";
     const p = tooth.pos;
-    // Return local path centered at (0,0) + anatomical groove detail
     if ((isPerm && p >= 6) || (!isPerm && p >= 4)) {
-      // Molar: broad rounded pentagonal/square occlusal crown with grooves
       const w = (isPerm && p === 6) || (!isPerm && p === 5) ? 16.5 : 14.8;
       const h = tooth.arch === "upper" ? 13.5 : 13.0;
       const crown = `M ${-w} ${-h*0.45} Q ${-w} ${-h} 0 ${-h} Q ${w} ${-h} ${w} ${-h*0.45} L ${w*0.92} ${h*0.5} Q ${w*0.85} ${h} 0 ${h} Q ${-w*0.85} ${h} ${-w*0.92} ${h*0.5} Z`;
       const grooves = tooth.arch === "upper"
         ? `M ${-w*0.58} ${-h*0.1} L ${w*0.55} ${h*0.15} M 0 ${-h*0.65} L 0 ${h*0.6} M ${-w*0.45} ${h*0.45} L ${w*0.45} ${-h*0.42}`
         : `M ${-w*0.62} 0 L ${w*0.62} 0 M 0 ${-h*0.65} L 0 ${h*0.65} M ${-w*0.32} 0 L ${-w*0.48} ${h*0.55}`;
-      return { crown, grooves };
+      return { crown, grooves, w, h };
     }
     if (isPerm && (p === 4 || p === 5)) {
-      // Premolar: ovoid bicuspid with central groove
       const w = 11.8, h = 12.2;
       const crown = `M ${-w} 0 C ${-w} ${-h} ${w} ${-h} ${w} 0 C ${w} ${h} ${-w} ${h} ${-w} 0 Z`;
       const grooves = `M ${-w*0.55} 0 L ${w*0.55} 0 M ${-w*0.3} ${-3} L ${-w*0.55} 0 L ${-w*0.3} 3 M ${w*0.3} ${-3} L ${w*0.55} 0 L ${w*0.3} 3`;
-      return { crown, grooves };
+      return { crown, grooves, w, h };
     }
     if ((isPerm && p === 3) || (!isPerm && p === 3)) {
-      // Canine: pointed diamond/pentagonal crown
       const w = 11.2, h = 11.6;
       const crown = `M 0 ${-h} L ${w} ${-h*0.18} Q ${w*0.85} ${h} 0 ${h} Q ${-w*0.85} ${h} ${-w} ${-h*0.18} Z`;
       const grooves = `M 0 ${-h*0.65} L 0 ${h*0.65}`;
-      return { crown, grooves };
+      return { crown, grooves, w, h };
     }
-    // Incisor: curved chisel labial/incisal silhouette
     const isUpperCentral = (isPerm && tooth.arch === "upper" && p === 1) || (!isPerm && tooth.arch === "upper" && p === 1);
     const w = isUpperCentral ? 12.2 : (tooth.arch === "upper" ? 10.4 : 9.2);
     const h = 9.5;
     const crown = `M ${-w} ${-h*0.55} Q 0 ${-h*1.05} ${w} ${-h*0.55} L ${w*0.82} ${h*0.6} Q 0 ${h*1.05} ${-w*0.82} ${h*0.6} Z`;
     const grooves = `M ${-w*0.58} ${-h*0.15} Q 0 ${-h*0.42} ${w*0.58} ${-h*0.15}`;
-    return { crown, grooves };
+    return { crown, grooves, w, h };
+  }
+
+  // Render mini anatomical 5-surface or 4-surface colored overlay inside each charted arch tooth
+  function renderMiniSurfaceOverlay(tooth, rec, w, h) {
+    if (!rec || rec.whole === "missing") return "";
+    const sMap = rec.surfaces || {};
+    const hasSurf = Object.keys(sMap).length > 0;
+    if (!hasSurf && rec.whole !== "crown") return "";
+
+    const isPost = isPosteriorTooth(tooth);
+    const isUpper = tooth.arch === "upper";
+    const isRight = tooth.side === "right"; // Patient's Right -> Distal is left (-x), Mesial is right (+x)
+    const topKey = isUpper ? (isPost ? "B" : "F") : "L";
+    const botKey = isUpper ? "L" : (isPost ? "B" : "F");
+    const leftKey = isRight ? "D" : "M";
+    const rightKey = isRight ? "M" : "D";
+
+    const colorOf = (k) => {
+      if (sMap[k] === "caries") return "#EF4444";
+      if (sMap[k] === "filled") return "#2563EB";
+      if (rec.whole === "crown") return "#10B981";
+      return "none";
+    };
+
+    const rx = w * 0.72, ry = h * 0.72;
+    const ix = rx * 0.44, iy = ry * 0.44;
+    let out = "";
+
+    const polys = isPost ? [
+      { k: topKey,   pts: `${-rx},${-ry} ${rx},${-ry} ${ix},${-iy} ${-ix},${-iy}` },
+      { k: botKey,   pts: `${-ix},${iy} ${ix},${iy} ${rx},${ry} ${-rx},${ry}` },
+      { k: leftKey,  pts: `${-rx},${-ry} ${-ix},${-iy} ${-ix},${iy} ${-rx},${ry}` },
+      { k: rightKey, pts: `${ix},${-iy} ${rx},${-ry} ${rx},${ry} ${ix},${iy}` },
+      { k: "O",      pts: `${-ix},${-iy} ${ix},${-iy} ${ix},${iy} ${-ix},${iy}` }
+    ] : [
+      { k: topKey,   pts: `${-rx},${-ry} ${rx},${-ry} ${ix},0 ${-ix},0` },
+      { k: botKey,   pts: `${-ix},0 ${ix},0 ${rx},${ry} ${-rx},${ry}` },
+      { k: leftKey,  pts: `${-rx},${-ry} ${-ix},0 ${-rx},${ry}` },
+      { k: rightKey, pts: `${rx},${-ry} ${rx},${ry} ${ix},0` }
+    ];
+
+    polys.forEach((p) => {
+      const col = colorOf(p.k);
+      if (col !== "none") {
+        out += `<polygon points="${p.pts}" fill="${col}" fill-opacity="0.88" stroke="#0B1324" stroke-width="0.65" />`;
+      }
+    });
+    return out;
   }
 
   function computeToothCoords(tooth) {
     const isPerm = tooth.dentition === "permanent";
     const total = isPerm ? 16 : 10;
-    const tNorm = (tooth.idxInArch + 0.5) / total; // 0..1 left to right
-    const angle = Math.PI * (1 - tNorm); // PI (left/right-side) -> 0 (right/left-side)
+    const tNorm = (tooth.idxInArch + 0.5) / total;
+    const angle = Math.PI * (1 - tNorm);
 
     const cx = 340;
     const rx = isPerm ? 276 : 220;
@@ -797,51 +1060,70 @@
     const list = getActiveList();
 
     let itemsHtml = `
-      <!-- Midline & Occlusal Plane Crosshairs -->
       <line x1="340" y1="24" x2="340" y2="416" stroke="rgba(200,150,46,0.38)" stroke-width="1.3" stroke-dasharray="5 5" />
       <line x1="38" y1="220" x2="642" y2="220" stroke="rgba(56,189,248,0.32)" stroke-width="1.3" stroke-dasharray="5 5" />
 
-      <!-- Arch Guide Curves -->
       <path d="M 64 192 A 276 132 0 0 1 616 192" fill="none" stroke="rgba(245,223,154,0.16)" stroke-width="1.5" />
       <path d="M 64 248 A 276 132 0 0 0 616 248" fill="none" stroke="rgba(56,189,248,0.16)" stroke-width="1.5" />
 
-      <!-- Anatomical Orientation Labels -->
       <text x="26" y="210" fill="#F5DF9A" font-size="11" font-family="monospace" font-weight="700">RIGHT</text>
       <text x="26" y="236" fill="#94A3B8" font-size="9" font-family="monospace">(Patient R)</text>
       <text x="654" y="210" text-anchor="end" fill="#F5DF9A" font-size="11" font-family="monospace" font-weight="700">LEFT</text>
       <text x="654" y="236" text-anchor="end" fill="#94A3B8" font-size="9" font-family="monospace">(Patient L)</text>
 
-      <!-- Quadrant Watermarks -->
       <text x="195" y="165" text-anchor="middle" fill="rgba(245,223,154,0.38)" font-size="11" font-family="monospace" font-weight="700">${odState.dentition === "permanent" ? "Q1 • UPPER RIGHT" : "Q5 • UPPER RIGHT"}</text>
       <text x="485" y="165" text-anchor="middle" fill="rgba(245,223,154,0.38)" font-size="11" font-family="monospace" font-weight="700">${odState.dentition === "permanent" ? "Q2 • UPPER LEFT" : "Q6 • UPPER LEFT"}</text>
       <text x="195" y="284" text-anchor="middle" fill="rgba(125,211,252,0.40)" font-size="11" font-family="monospace" font-weight="700">${odState.dentition === "permanent" ? "Q4 • LOWER RIGHT" : "Q8 • LOWER RIGHT"}</text>
       <text x="485" y="284" text-anchor="middle" fill="rgba(125,211,252,0.40)" font-size="11" font-family="monospace" font-weight="700">${odState.dentition === "permanent" ? "Q3 • LOWER LEFT" : "Q7 • LOWER LEFT"}</text>
-      <text x="340" y="224" text-anchor="middle" fill="rgba(226,232,240,0.45)" font-size="10" font-family="monospace" letter-spacing="2">OCCLUSAL MIDLINE</text>
+      <text x="340" y="224" text-anchor="middle" fill="rgba(226,232,240,0.45)" font-size="10" font-family="monospace" letter-spacing="2">${odState.dentition === "permanent" ? "PERMANENT • DMFT / DMFS" : "PRIMARY • dft / dfs"}</text>
     `;
 
     list.forEach((tooth) => {
       const { x, y, rot, labelX, labelY } = computeToothCoords(tooth);
-      const { crown, grooves } = getCrownShapePath(tooth);
-      const markKey = odState.chartMarks[tooth.id];
-      const markObj = markKey ? CHART_STATUS[markKey] : null;
+      const { crown, grooves, w, h } = getCrownShapePath(tooth);
+      const rec = odState.chartData[tooth.id];
+      const contrib = evalToothContribution(tooth);
 
       const isSelected = odState.selectedId === tooth.id && odState.mode !== "quiz";
       const isFlash = odState.quizFlashId === tooth.id;
+      const isDimmed3rd = odState.mode === "chart" && contrib.excluded3rd;
 
-      let fillCol = markObj ? markObj.fill : "#F8F3E6";
-      let strokeCol = markObj ? markObj.stroke : "#C8962E";
-      let grooveCol = markObj ? "rgba(15,28,54,0.45)" : "rgba(154,107,18,0.42)";
+      let fillCol = "#F8F3E6";
+      let strokeCol = "#C8962E";
+      let grooveCol = "rgba(154,107,18,0.42)";
+
+      if (rec && rec.whole === "missing") {
+        fillCol = "#334155";
+        strokeCol = "#94A3B8";
+        grooveCol = "rgba(148,163,184,0.22)";
+      } else if (rec && rec.whole === "crown") {
+        fillCol = "#A7F3D0";
+        strokeCol = "#047857";
+      } else if (contrib.dS > 0 && contrib.fS > 0) {
+        fillCol = "#FEF3C7";
+        strokeCol = "#DC2626";
+      } else if (contrib.dS > 0) {
+        fillCol = "#FEE2E2";
+        strokeCol = "#DC2626";
+      } else if (contrib.fS > 0) {
+        fillCol = "#DBEAFE";
+        strokeCol = "#1D4ED8";
+      } else if (contrib.rct) {
+        fillCol = "#FEF3C7";
+        strokeCol = "#B45309";
+      }
 
       if (isFlash) {
         fillCol = odState.quizFlashOk ? "#6EE7B7" : "#FDA4AF";
         strokeCol = odState.quizFlashOk ? "#059669" : "#E11D48";
       }
 
-      const missingCross = markKey === "missing"
-        ? `<line x1="-10" y1="-9" x2="10" y2="9" stroke="#F43F5E" stroke-width="2.4" stroke-linecap="round"/><line x1="10" y1="-9" x2="-10" y2="9" stroke="#F43F5E" stroke-width="2.4" stroke-linecap="round"/>`
+      const miniSurfaces = !isFlash ? renderMiniSurfaceOverlay(tooth, rec, w, h) : "";
+      const missingCross = rec && rec.whole === "missing"
+        ? `<line x1="-10" y1="-9" x2="10" y2="9" stroke="${odState.dentition === "permanent" ? "#F43F5E" : "#94A3B8"}" stroke-width="2.4" stroke-linecap="round"/><line x1="10" y1="-9" x2="-10" y2="9" stroke="${odState.dentition === "permanent" ? "#F43F5E" : "#94A3B8"}" stroke-width="2.4" stroke-linecap="round"/>`
         : "";
-      const rctDot = markKey === "rct"
-        ? `<circle cx="0" cy="0" r="3.4" fill="#B45309" stroke="#FFFBEB" stroke-width="1"/>`
+      const rctDot = rec && rec.rct
+        ? `<circle cx="0" cy="0" r="3.2" fill="#F59E0B" stroke="#0B1324" stroke-width="1"/>`
         : "";
 
       const lbl = getToothLabel(tooth);
@@ -852,10 +1134,11 @@
       ].filter(Boolean).join(" ");
 
       itemsHtml += `
-        <g class="${extraCls}" data-od-tooth="${tooth.id}" role="button" tabindex="0" aria-label="${esc(tooth.spec.name)} (${lbl})">
+        <g class="${extraCls}" data-od-tooth="${tooth.id}" opacity="${isDimmed3rd ? "0.42" : "1"}" role="button" tabindex="0" aria-label="${esc(tooth.spec.name)} (${lbl})">
           <g transform="translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${rot.toFixed(1)})">
             <path class="od-crown" d="${crown}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="${isSelected ? 2.6 : 1.7}" />
             <path d="${grooves}" fill="none" stroke="${grooveCol}" stroke-width="1.1" stroke-linecap="round" />
+            ${miniSurfaces}
             ${missingCross}
             ${rctDot}
           </g>
@@ -876,30 +1159,269 @@
   }
 
   // =========================================================================
-  // 4. CLINICAL INSPECTOR CARD & DMFT SCOREBOARD
+  // 4. DUAL SCOREBOARD (DMFT+DMFS FOR PERMANENT | dft+dfs FOR PRIMARY)
   // =========================================================================
-  function computeDmftStats() {
-    const list = getActiveList();
-    let d = 0, m = 0, f = 0, rct = 0, cr = 0;
-    list.forEach((t) => {
-      const st = odState.chartMarks[t.id];
-      if (st === "caries") d++;
-      else if (st === "missing") m++;
-      else if (st === "filled") f++;
-      else if (st === "rct") rct++;
-      else if (st === "crown") cr++;
-    });
-    return { d, m, f, rct, cr, total: d + m + f };
+  function renderScoreboard() {
+    const banner = document.getElementById("od-dmft-readout");
+    if (!banner) return;
+    const s = computeIndexStats();
+
+    if (s.isPerm) {
+      banner.innerHTML = `
+        <div class="grid sm:grid-cols-2 gap-3 w-full">
+          <!-- DMFT Card -->
+          <div class="od-score-card px-4 py-3 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#94A3B8]">Permanent Tooth Index</div>
+              <div class="flex items-baseline gap-2 mt-0.5">
+                <span class="font-display text-xl sm:text-2xl font-extrabold text-[#F5DF9A]">DMFT: ${s.toothTotal}</span>
+                <span class="text-[11px] font-mono text-[#94A3B8]">/ ${s.maxT}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-mono">
+                <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/35 font-bold">D: ${s.dT}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-500/30 text-slate-200 border border-slate-400/35 font-bold">M: ${s.mT}</span>
+                <span class="px-2 py-0.5 rounded bg-blue-500/20 text-sky-300 border border-sky-400/35 font-bold">F: ${s.fT}</span>
+              </div>
+            </div>
+            <div class="text-right space-y-1.5 shrink-0">
+              <button type="button" id="od-toggle-3rd" class="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border transition ${odState.includeThirdMolars ? "bg-amber-500/20 text-[#F5DF9A] border-amber-400/50" : "bg-white/10 text-[#7DD3FC] border-sky-400/40"}" title="Toggle standard 28-tooth WHO index vs 32-tooth clinical count">
+                ${odState.includeThirdMolars ? "32 Teeth (Incl. 8s)" : "28 Teeth (Std WHO)"}
+              </button>
+              <div class="text-[9px] font-mono text-[#94A3B8]">${odState.includeThirdMolars ? "Max 32T / 148S" : "Excl. 3rd Molars"}</div>
+            </div>
+          </div>
+
+          <!-- DMFS Card -->
+          <div class="od-score-card px-4 py-3 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#7DD3FC]">Permanent Surface Index</div>
+              <div class="flex items-baseline gap-2 mt-0.5">
+                <span class="font-display text-xl sm:text-2xl font-extrabold text-[#7DD3FC]">DMFS: ${s.surfTotal}</span>
+                <span class="text-[11px] font-mono text-[#94A3B8]">/ ${s.maxS}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-mono">
+                <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/35 font-bold">DS: ${s.dS}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-500/30 text-slate-200 border border-slate-400/35 font-bold">MS: ${s.mS}</span>
+                <span class="px-2 py-0.5 rounded bg-blue-500/20 text-sky-300 border border-sky-400/35 font-bold">FS: ${s.fS}</span>
+              </div>
+            </div>
+            <div class="text-right space-y-1.5 shrink-0">
+              <button type="button" id="od-copy-report" class="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-gold-500/20 text-[#F5DF9A] border border-gold-500/45 hover:bg-gold-500/30 transition">Copy Report</button>
+              <div class="text-[9px] font-mono text-[#94A3B8]">4S Ant &bull; 5S Post</div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      banner.innerHTML = `
+        <div class="space-y-2 w-full">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <!-- Primary dft Card -->
+            <div class="od-score-card is-primary px-4 py-3 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#7DD3FC]">Primary Dentition Tooth Index</div>
+                <div class="flex items-baseline gap-2 mt-0.5">
+                  <span class="font-display text-xl sm:text-2xl font-extrabold text-[#F5DF9A]">dft: ${s.toothTotal}</span>
+                  <span class="text-[11px] font-mono text-[#94A3B8]">/ ${s.maxT}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-mono">
+                  <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/35 font-bold">d: ${s.dT}</span>
+                  <span class="px-2 py-0.5 rounded bg-blue-500/20 text-sky-300 border border-sky-400/35 font-bold">f: ${s.fT}</span>
+                  ${s.exfoliated ? `<span class="px-2 py-0.5 rounded bg-slate-500/30 text-slate-300 border border-slate-400/30">Exfoliated: ${s.exfoliated}</span>` : ""}
+                </div>
+              </div>
+              <div class="text-right text-[9px] font-mono text-[#94A3B8] shrink-0">
+                <div>20 Primary Teeth</div>
+                <div class="text-[#7DD3FC] mt-0.5">m omitted in dft</div>
+              </div>
+            </div>
+
+            <!-- Primary dfs Card -->
+            <div class="od-score-card is-primary px-4 py-3 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#7DD3FC]">Primary Dentition Surface Index</div>
+                <div class="flex items-baseline gap-2 mt-0.5">
+                  <span class="font-display text-xl sm:text-2xl font-extrabold text-[#7DD3FC]">dfs: ${s.surfTotal}</span>
+                  <span class="text-[11px] font-mono text-[#94A3B8]">/ ${s.maxS}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] font-mono">
+                  <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/35 font-bold">ds: ${s.dS}</span>
+                  <span class="px-2 py-0.5 rounded bg-blue-500/20 text-sky-300 border border-sky-400/35 font-bold">fs: ${s.fS}</span>
+                </div>
+              </div>
+              <div class="text-right space-y-1.5 shrink-0">
+                <button type="button" id="od-copy-report" class="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-gold-500/20 text-[#F5DF9A] border border-gold-500/45 hover:bg-gold-500/30 transition">Copy Report</button>
+                <div class="text-[9px] font-mono text-[#94A3B8]">12 Ant(4S) + 8 Mol(5S)</div>
+              </div>
+            </div>
+          </div>
+          <div class="text-[11px] text-[#475569] px-1">
+            <strong class="text-clinical-300">Public Health Rule (Soben Peter):</strong> Primary <strong>dft / dfs</strong> omits the missing (<em>m</em>) component because physiological exfoliation cannot be reliably distinguished from caries extraction.
+          </div>
+        </div>
+      `;
+    }
   }
 
-  function renderDmftBanner() {
-    const el = document.getElementById("od-dmft-readout");
-    if (!el) return;
-    const s = computeDmftStats();
-    const indexLabel = odState.dentition === "permanent" ? "DMFT" : "dmft";
-    el.innerHTML = `
-      <span class="font-mono font-bold text-gold-600">${indexLabel}: ${s.total}</span>
-      <span class="text-[#526077]">(D:${s.d} &bull; M:${s.m} &bull; F:${s.f}${s.rct ? ` &bull; RCT:${s.rct}` : ""}${s.cr ? ` &bull; Crown:${s.cr}` : ""})</span>
+  // =========================================================================
+  // 5. ENLARGED INTERACTIVE TOOTH SURFACE SELECTOR PAD + INSPECTOR CARD
+  // =========================================================================
+  function buildInteractiveSurfacePadHtml(tooth, stats) {
+    const isPerm = tooth.dentition === "permanent";
+    const isPost = isPosteriorTooth(tooth);
+    const isUpper = tooth.arch === "upper";
+    const isRight = tooth.side === "right";
+    const rec = odState.chartData[tooth.id] || { whole: null, rct: false, surfaces: {} };
+    const sMap = rec.surfaces || {};
+    const surfs = getToothSurfaces(tooth);
+    const contrib = evalToothContribution(tooth);
+
+    // Anatomically oriented edge labels matching clinical chart orientation
+    const topKey = isUpper ? (isPost ? "B" : "F") : "L";
+    const botKey = isUpper ? "L" : (isPost ? "B" : "F");
+    const leftKey = isRight ? "D" : "M";
+    const rightKey = isRight ? "M" : "D";
+
+    const labelOf = (k) => {
+      if (k === "L") return isUpper ? "P" : "L";
+      return k;
+    };
+
+    const fillOf = (k) => {
+      if (rec.whole === "missing") return "#334155";
+      if (sMap[k] === "caries") return "#EF4444";
+      if (sMap[k] === "filled") return "#2563EB";
+      if (rec.whole === "crown") return "#10B981";
+      return "#FAF6EE";
+    };
+
+    const textColOf = (k) => {
+      if (rec.whole === "missing" || sMap[k] === "caries" || sMap[k] === "filled" || rec.whole === "crown") return "#FFFFFF";
+      return "#0F1C36";
+    };
+
+    // Enlarged 180x180 SVG interactive surface target (easy tapping on mobile!)
+    const padSvg = isPost ? `
+      <svg viewBox="0 0 180 180" class="w-40 h-40 sm:w-44 sm:h-44 select-none drop-shadow-md">
+        <rect x="6" y="6" width="168" height="168" rx="22" fill="#0B1324" stroke="rgba(212,175,55,0.55)" stroke-width="2" />
+        <!-- Top Trapezoid -->
+        <polygon class="od-surf-poly" data-od-surf="${topKey}" points="22,22 158,22 122,58 58,58" fill="${fillOf(topKey)}" stroke="#0F1C36" stroke-width="2" />
+        <text x="90" y="45" text-anchor="middle" pointer-events="none" fill="${textColOf(topKey)}" font-size="13" font-family="JetBrains Mono, monospace" font-weight="800">${labelOf(topKey)}</text>
+        <!-- Bottom Trapezoid -->
+        <polygon class="od-surf-poly" data-od-surf="${botKey}" points="58,122 122,122 158,158 22,158" fill="${fillOf(botKey)}" stroke="#0F1C36" stroke-width="2" />
+        <text x="90" y="145" text-anchor="middle" pointer-events="none" fill="${textColOf(botKey)}" font-size="13" font-family="JetBrains Mono, monospace" font-weight="800">${labelOf(botKey)}</text>
+        <!-- Left Trapezoid -->
+        <polygon class="od-surf-poly" data-od-surf="${leftKey}" points="22,22 58,58 58,122 22,158" fill="${fillOf(leftKey)}" stroke="#0F1C36" stroke-width="2" />
+        <text x="40" y="95" text-anchor="middle" pointer-events="none" fill="${textColOf(leftKey)}" font-size="13" font-family="JetBrains Mono, monospace" font-weight="800">${labelOf(leftKey)}</text>
+        <!-- Right Trapezoid -->
+        <polygon class="od-surf-poly" data-od-surf="${rightKey}" points="122,58 158,22 158,158 122,122" fill="${fillOf(rightKey)}" stroke="#0F1C36" stroke-width="2" />
+        <text x="140" y="95" text-anchor="middle" pointer-events="none" fill="${textColOf(rightKey)}" font-size="13" font-family="JetBrains Mono, monospace" font-weight="800">${labelOf(rightKey)}</text>
+        <!-- Center Occlusal Square -->
+        <rect class="od-surf-poly" data-od-surf="O" x="58" y="58" width="64" height="64" rx="6" fill="${fillOf("O")}" stroke="#0F1C36" stroke-width="2" />
+        <text x="90" y="95" text-anchor="middle" pointer-events="none" fill="${textColOf("O")}" font-size="15" font-family="JetBrains Mono, monospace" font-weight="800">O</text>
+      </svg>
+    ` : `
+      <svg viewBox="0 0 180 180" class="w-40 h-40 sm:w-44 sm:h-44 select-none drop-shadow-md">
+        <rect x="6" y="6" width="168" height="168" rx="22" fill="#0B1324" stroke="rgba(212,175,55,0.55)" stroke-width="2" />
+        <!-- Top Triangle/Trapezoid (Facial on Upper, Lingual on Lower) -->
+        <polygon class="od-surf-poly" data-od-surf="${topKey}" points="22,22 158,22 120,90 60,90" fill="${fillOf(topKey)}" stroke="#0F1C36" stroke-width="2" />
+        <text x="90" y="60" text-anchor="middle" pointer-events="none" fill="${textColOf(topKey)}" font-size="14" font-family="JetBrains Mono, monospace" font-weight="800">${labelOf(topKey)}</text>
+        <!-- Bottom Trapezoid (Palatal on Upper, Facial on Lower) -->
+        <polygon class="od-surf-poly" data-od-surf="${botKey}" points="60,90 120,90 158,158 22,158" fill="${fillOf(botKey)}" stroke="#0F1C36" stroke-width="2" />
+        <text x="90" y="132" text-anchor="middle" pointer-events="none" fill="${textColOf(botKey)}" font-size="14" font-family="JetBrains Mono, monospace" font-weight="800">${labelOf(botKey)}</text>
+        <!-- Left Triangle -->
+        <polygon class="od-surf-poly" data-od-surf="${leftKey}" points="22,22 60,90 22,158" fill="${fillOf(leftKey)}" stroke="#0F1C36" stroke-width="2" />
+        <text x="38" y="95" text-anchor="middle" pointer-events="none" fill="${textColOf(leftKey)}" font-size="13" font-family="JetBrains Mono, monospace" font-weight="800">${labelOf(leftKey)}</text>
+        <!-- Right Triangle -->
+        <polygon class="od-surf-poly" data-od-surf="${rightKey}" points="158,22 158,158 120,90" fill="${fillOf(rightKey)}" stroke="#0F1C36" stroke-width="2" />
+        <text x="142" y="95" text-anchor="middle" pointer-events="none" fill="${textColOf(rightKey)}" font-size="13" font-family="JetBrains Mono, monospace" font-weight="800">${labelOf(rightKey)}</text>
+        <!-- Incisal Ridge Divider Line (Not scored separately in DMFS/dfs) -->
+        <line x1="60" y1="90" x2="120" y2="90" stroke="#C8962E" stroke-width="3" stroke-linecap="round" />
+      </svg>
+    `;
+
+    const contribText = contrib.excluded3rd
+      ? `<span class="text-amber-800 font-bold">Excluded in 28-Tooth Standard Mode</span> (switch to 32 Teeth above to include 3rd molars)`
+      : (isPerm
+          ? `<strong>DMFT:</strong> ${contrib.dT ? "+1 D" : (contrib.mT ? "+1 M" : (contrib.fT ? "+1 F" : "0"))} &nbsp;|&nbsp; <strong>DMFS:</strong> ${contrib.dS} DS &bull; ${contrib.mS} MS &bull; ${contrib.fS} FS`
+          : `<strong>dft:</strong> ${contrib.dT ? "+1 d" : (contrib.fT ? "+1 f" : "0")} &nbsp;|&nbsp; <strong>dfs:</strong> ${contrib.dS} ds &bull; ${contrib.fS} fs${contrib.exfoliated ? " &nbsp;|&nbsp; Exfoliated (0)" : ""}`);
+
+    const brushLabel = odState.brush === "caries"
+      ? (isPerm ? "Decayed Surface (DS)" : "Decayed Surface (ds)")
+      : (odState.brush === "filled"
+          ? (isPerm ? "Filled Surface (FS)" : "Filled Surface (fs)")
+          : (odState.brush === "clear" ? "Eraser" : CHART_STATUS[odState.brush]?.label || "Surface"));
+
+    const rowsHtml = stats.chartedRows.length ? `
+      <div class="pt-3 border-t border-[#0F1C36]/10 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-gold-600">Charted Teeth Breakdown (${stats.chartedRows.length})</span>
+          <span class="text-[10px] text-[#526077]">Tap row to edit</span>
+        </div>
+        <div class="max-h-36 overflow-y-auto space-y-1 pr-1">
+          ${stats.chartedRows.map(({ tooth: rt, c }) => `
+            <button type="button" data-od-jump="${rt.id}" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-[11px] border transition ${rt.id === tooth.id ? "bg-gold-500/15 border-gold-500/50" : "bg-[#FFFDF9] border-[#0F1C36]/10 hover:border-gold-500/40"}">
+              <span class="font-mono font-bold text-[#0F1C36] shrink-0">${esc(getToothLabel(rt))}</span>
+              <span class="text-[#334155] truncate flex-1">${esc(c.summaryTags.join(" • "))}${c.excluded3rd ? " [Excl.]" : ""}</span>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    ` : "";
+
+    return `
+      <div class="rounded-2xl bg-[#FFFDF9] border border-gold-500/40 p-3.5 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-clinical-300">Surface-Level ${isPerm ? "DMFS" : "dfs"} Selector (${surfs.length} Surfaces)</div>
+            <div class="text-[11px] text-[#475569]">Active Paint: <strong class="text-[#0F1C36]">${esc(brushLabel)}</strong></div>
+          </div>
+          <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#0B1324] text-[#F5DF9A]">${isPost ? "5S Posterior" : "4S Anterior"}</span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center gap-3.5">
+          <div class="shrink-0">${padSvg}</div>
+
+          <div class="flex-1 w-full space-y-2.5">
+            <!-- Quick Surface Toggle Buttons -->
+            <div class="space-y-1">
+              <div class="text-[10px] font-mono font-bold uppercase text-[#526077]">Tap Surface to Paint:</div>
+              <div class="grid grid-cols-3 gap-1.5">
+                ${surfs.map((s) => {
+                  const st = sMap[s.key];
+                  const cls = st === "caries"
+                    ? "bg-rose-500 text-white border-rose-700 font-extrabold"
+                    : (st === "filled"
+                        ? "bg-blue-600 text-white border-blue-800 font-extrabold"
+                        : (rec.whole === "crown"
+                            ? "bg-emerald-600 text-white border-emerald-800 font-bold"
+                            : "bg-[#F7F1E5] text-[#0F1C36] border-[#0F1C36]/15 hover:border-gold-500"));
+                  return `<button type="button" data-od-surf="${s.key}" class="od-surf-chip px-2 py-1.5 rounded-lg text-[11px] font-mono border ${cls}" title="${esc(s.name)}">${labelOf(s.key)}<span class="block text-[9px] font-sans font-normal opacity-85 truncate">${esc(s.name.split(" ")[0])}</span></button>`;
+                }).join("")}
+              </div>
+            </div>
+
+            <!-- Whole-Tooth Quick Actions -->
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button type="button" data-od-whole="missing" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${rec.whole === "missing" ? "bg-slate-700 text-white border-slate-900" : "bg-slate-500/12 text-slate-800 border-slate-400/40 hover:bg-slate-500/20"}">
+                ${isPerm ? `Missing (${surfs.length} MS)` : "Exfoliated"}
+              </button>
+              <button type="button" data-od-whole="crown" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${rec.whole === "crown" ? "bg-emerald-600 text-white border-emerald-800" : "bg-emerald-500/12 text-emerald-800 border-emerald-500/40 hover:bg-emerald-500/20"}">
+                Crown (${surfs.length} ${isPerm ? "FS" : "fs"})
+              </button>
+              <button type="button" data-od-whole="rct" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${rec.rct ? "bg-amber-600 text-white border-amber-800" : "bg-amber-500/15 text-amber-900 border-amber-500/40"}">RCT</button>
+              <button type="button" data-od-whole="clear" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-rose-700 border border-rose-500/35 hover:bg-rose-500/10">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-Tooth Live Index Contribution -->
+        <div class="rounded-xl bg-[#F3ECE0] border border-gold-500/30 px-3 py-2 text-[11px] text-[#0F1C36]">
+          ${contribText}
+        </div>
+
+        ${rowsHtml}
+      </div>
     `;
   }
 
@@ -915,8 +1437,10 @@
 
     const sp = tooth.spec;
     const quadInfo = PALMER_BRACKETS[tooth.q];
-    const markKey = odState.chartMarks[tooth.id];
-    const markObj = markKey ? CHART_STATUS[markKey] : null;
+    const contrib = evalToothContribution(tooth);
+    const stats = computeIndexStats();
+
+    const surfacePadHtml = odState.mode === "chart" ? buildInteractiveSurfacePadHtml(tooth, stats) : "";
 
     card.innerHTML = `
       <div class="space-y-4">
@@ -926,11 +1450,13 @@
             <div class="flex flex-wrap items-center gap-1.5 mb-1">
               <span class="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-clinical-400/15 text-clinical-300 border border-clinical-400/30">${esc(quadInfo.quad)}</span>
               <span class="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-gold-500/15 text-gold-600 border border-gold-500/35">${esc(sp.type)}</span>
-              ${markObj ? `<span class="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${markObj.badgeBg}">${esc(markObj.label)}</span>` : ""}
+              ${contrib.summaryTags.slice(0, 2).map((tag) => `<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/12 text-rose-800 border border-rose-500/35">${esc(tag)}</span>`).join("")}
             </div>
             <h3 class="font-display text-xl sm:text-2xl font-bold text-[#0F1C36] leading-tight">${esc(sp.name)}</h3>
           </div>
         </div>
+
+        ${surfacePadHtml}
 
         <!-- Live Simultaneous 3-Notation Bar -->
         <div class="grid grid-cols-3 gap-2 text-center">
@@ -990,8 +1516,8 @@
           <button type="button" id="od-btn-add-pdf" data-od-query="${esc(sp.query)}" class="btn-glass px-3.5 py-2.5 rounded-xl text-xs font-bold text-gold-600 border-gold-500/45">
             + Add to Combined PDF
           </button>
-          <button type="button" id="od-btn-access-oracle" data-od-query="${esc("Access Cavity Preparation " + sp.name)}" class="btn-glass px-3 py-2.5 rounded-xl text-xs font-semibold">
-            Access Prep Notes
+          <button type="button" id="od-btn-access-oracle" data-od-query="${esc("DMFT & DMFS Indices")}" class="btn-glass px-3 py-2.5 rounded-xl text-xs font-semibold">
+            DMFT / DMFS Notes
           </button>
         </div>
       </div>
@@ -999,7 +1525,7 @@
   }
 
   // =========================================================================
-  // 5. VIVA & NOTATION RAPID QUIZ ENGINE
+  // 6. VIVA & NOTATION RAPID QUIZ ENGINE
   // =========================================================================
   const CLINICAL_CLUES_PERM = [
     { id: "16", clue: "Tap the Upper Right tooth with the Cusp of Carabelli & Oblique Ridge" },
@@ -1057,6 +1583,52 @@
     `;
   }
 
+  function applySurfaceToggle(toothId, surfKey) {
+    const rec = ensureRecord(toothId);
+    if (rec.whole === "missing") rec.whole = null;
+
+    const brush = odState.brush;
+    if (brush === "clear") {
+      delete rec.surfaces[surfKey];
+    } else if (brush === "caries" || brush === "filled") {
+      if (rec.surfaces[surfKey] === brush) delete rec.surfaces[surfKey];
+      else rec.surfaces[surfKey] = brush;
+    } else {
+      // If a whole-tooth brush was active, default surface tap to Decayed so surface clicks always feel responsive
+      if (rec.surfaces[surfKey] === "caries") delete rec.surfaces[surfKey];
+      else rec.surfaces[surfKey] = "caries";
+    }
+    pruneRecord(toothId);
+    saveMarks();
+    renderOdontogramSvg();
+    renderInspectorCard();
+    renderScoreboard();
+  }
+
+  function applyWholeToothAction(toothId, action) {
+    if (action === "clear") {
+      delete odState.chartData[toothId];
+    } else if (action === "missing") {
+      const rec = ensureRecord(toothId);
+      if (rec.whole === "missing") rec.whole = null;
+      else { rec.whole = "missing"; rec.surfaces = {}; }
+      pruneRecord(toothId);
+    } else if (action === "crown") {
+      const rec = ensureRecord(toothId);
+      rec.whole = rec.whole === "crown" ? null : "crown";
+      pruneRecord(toothId);
+    } else if (action === "rct") {
+      const rec = ensureRecord(toothId);
+      if (rec.whole === "missing") rec.whole = null;
+      rec.rct = !rec.rct;
+      pruneRecord(toothId);
+    }
+    saveMarks();
+    renderOdontogramSvg();
+    renderInspectorCard();
+    renderScoreboard();
+  }
+
   function handleToothClick(toothId) {
     const list = getActiveList();
     const tooth = list.find((t) => t.id === toothId);
@@ -1093,31 +1665,66 @@
     }
 
     if (odState.mode === "chart") {
-      if (odState.brush === "clear") {
-        delete odState.chartMarks[tooth.id];
-      } else if (odState.chartMarks[tooth.id] === odState.brush) {
-        delete odState.chartMarks[tooth.id];
-      } else {
-        odState.chartMarks[tooth.id] = odState.brush;
-      }
-      saveMarks();
       odState.selectedId = tooth.id;
-      renderOdontogramSvg();
-      renderInspectorCard();
-      renderDmftBanner();
+      if (odState.brush === "missing" || odState.brush === "crown" || odState.brush === "rct" || odState.brush === "clear") {
+        applyWholeToothAction(tooth.id, odState.brush);
+      } else {
+        // Select tooth and open its enlarged surface pad for crisp M/D/B/L/O selection
+        renderOdontogramSvg();
+        renderInspectorCard();
+        renderScoreboard();
+        const pad = document.getElementById("od-inspector-card");
+        if (pad && window.innerWidth < 1024) {
+          pad.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
       return;
     }
 
-    // Default Inspect Mode
     odState.selectedId = tooth.id;
     renderOdontogramSvg();
     renderInspectorCard();
   }
 
+  function copyIndexReport() {
+    const s = computeIndexStats();
+    const lines = s.isPerm
+      ? [
+          `Conquering BDS — Permanent Caries Index Report (${odState.includeThirdMolars ? "32 Teeth" : "28 Teeth Standard WHO"})`,
+          `DMFT Score: ${s.toothTotal} / ${s.maxT}  (D: ${s.dT}, M: ${s.mT}, F: ${s.fT})`,
+          `DMFS Score: ${s.surfTotal} / ${s.maxS}  (DS: ${s.dS}, MS: ${s.mS}, FS: ${s.fS})`
+        ]
+      : [
+          `Conquering BDS — Primary Dentition Caries Index Report (20 Teeth)`,
+          `dft Score: ${s.toothTotal} / ${s.maxT}  (d: ${s.dT}, f: ${s.fT})`,
+          `dfs Score: ${s.surfTotal} / ${s.maxS}  (ds: ${s.dS}, fs: ${s.fS})`,
+          s.exfoliated ? `Exfoliated / Absent Primary Teeth (excluded from dft/dfs): ${s.exfoliated}` : ""
+        ].filter(Boolean);
+
+    if (s.chartedRows.length) {
+      lines.push("", "Charted Teeth Surface Breakdown:");
+      s.chartedRows.forEach(({ tooth, c }) => {
+        lines.push(`- Tooth ${getToothLabel(tooth)} (${tooth.spec.name}): ${c.summaryTags.join(", ")}${c.excluded3rd ? " [Excluded in 28-tooth std]" : ""}`);
+      });
+    }
+
+    const text = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => notify("Index report copied to clipboard!"));
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); notify("Index report copied to clipboard!"); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+
   // =========================================================================
-  // 6. UI INJECTION & EVENT WIRING
+  // 7. UI INJECTION & EVENT WIRING
   // =========================================================================
   function syncToolbarPills() {
+    const isPerm = odState.dentition === "permanent";
     document.querySelectorAll("[data-od-dent]").forEach((b) => {
       b.classList.toggle("od-pill-active", b.dataset.odDent === odState.dentition);
     });
@@ -1126,9 +1733,16 @@
     });
     document.querySelectorAll("[data-od-mode]").forEach((b) => {
       b.classList.toggle("od-pill-active", b.dataset.odMode === odState.mode);
+      if (b.dataset.odMode === "chart") {
+        b.textContent = isPerm ? "DMFT / DMFS Chart" : "dft / dfs Chart";
+      }
     });
     document.querySelectorAll("[data-od-brush]").forEach((b) => {
       b.classList.toggle("od-brush-active", b.dataset.odBrush === odState.brush);
+      if (b.dataset.odBrush === "caries") b.textContent = isPerm ? "Decayed (DS)" : "Decayed (ds)";
+      if (b.dataset.odBrush === "filled") b.textContent = isPerm ? "Filled (FS)" : "Filled (fs)";
+      if (b.dataset.odBrush === "missing") b.textContent = isPerm ? "Missing (MS)" : "Exfoliated (0)";
+      if (b.dataset.odBrush === "crown") b.textContent = isPerm ? "Crown (FS)" : "SSC Crown (fs)";
     });
     const chartBar = document.getElementById("od-chart-bar");
     if (chartBar) chartBar.classList.toggle("hidden", odState.mode !== "chart");
@@ -1146,67 +1760,67 @@
         <!-- Header Row -->
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
-            <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-clinical-300">Wheeler's &bull; Malamed &bull; Endodontics Lab</span>
-            <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#0F1C36] mt-1">32-Tooth Interactive Odontogram &amp; Notation Lab</h2>
-            <p class="text-xs sm:text-sm text-[#475569] mt-1">Tap any permanent or primary tooth to convert FDI / Universal / Palmer notations, review chronology, canal anatomy, nerve blocks, or chart DMFT.</p>
+            <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-clinical-300">Wheeler's &bull; Soben Peter Public Health &bull; Endodontics Lab</span>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#0F1C36] mt-1">32-Tooth Odontogram &amp; DMFT / DMFS / dft / dfs Lab</h2>
+            <p class="text-xs sm:text-sm text-[#475569] mt-1">Switch between Permanent (<strong>DMFT / DMFS</strong>) and Primary (<strong>dft / dfs</strong>) dentitions, chart individual tooth surfaces (M, D, B/F, L, O), convert notations, or run viva drills.</p>
           </div>
 
           <!-- Dentition & Mode Controls -->
           <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex rounded-xl bg-[#F3ECE0] p-1 border border-[#0F1C36]/12">
-              <button type="button" data-od-dent="permanent" class="od-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-[#26344D] border border-transparent">Permanent (32)</button>
-              <button type="button" data-od-dent="deciduous" class="od-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-[#26344D] border border-transparent">Primary (20)</button>
+              <button type="button" data-od-dent="permanent" class="od-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-[#26344D] border border-transparent">Permanent (DMFT/DMFS)</button>
+              <button type="button" data-od-dent="deciduous" class="od-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-[#26344D] border border-transparent">Primary (dft/dfs)</button>
             </div>
             <div class="inline-flex rounded-xl bg-[#F3ECE0] p-1 border border-[#0F1C36]/12">
               <button type="button" data-od-mode="inspect" class="od-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-[#26344D] border border-transparent">Inspect</button>
-              <button type="button" data-od-mode="chart" class="od-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-[#26344D] border border-transparent">DMFT Chart</button>
+              <button type="button" data-od-mode="chart" class="od-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-[#26344D] border border-transparent">DMFT / DMFS Chart</button>
               <button type="button" data-od-mode="quiz" class="od-pill px-3 py-1.5 rounded-lg text-xs font-semibold text-[#26344D] border border-transparent">Spotter Quiz</button>
             </div>
           </div>
         </div>
 
-        <!-- Notation Switcher + DMFT Readout -->
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <!-- Notation Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-[#526077] mr-1">Chart Labels:</span>
             <button type="button" data-od-not="fdi" class="od-pill px-3 py-1 rounded-full text-xs font-semibold border border-[#0F1C36]/15 bg-white/80 text-[#26344D]">FDI (11–48)</button>
             <button type="button" data-od-not="universal" class="od-pill px-3 py-1 rounded-full text-xs font-semibold border border-[#0F1C36]/15 bg-white/80 text-[#26344D]">Universal (1–32)</button>
             <button type="button" data-od-not="palmer" class="od-pill px-3 py-1 rounded-full text-xs font-semibold border border-[#0F1C36]/15 bg-white/80 text-[#26344D]">Palmer (┘└┌┐)</button>
           </div>
-          <div id="od-dmft-readout" class="text-xs px-3 py-1.5 rounded-xl bg-[#FFFDF9]/90 border border-gold-500/30"></div>
         </div>
 
-        <!-- Clinical Charting Brush Toolbar (Visible in DMFT Chart Mode) -->
+        <!-- Live Dual Scoreboard (Permanent DMFT+DMFS or Primary dft+dfs) -->
+        <div id="od-dmft-readout" class="w-full"></div>
+
+        <!-- Clinical Surface & Whole-Tooth Charting Brush Toolbar -->
         <div id="od-chart-bar" class="hidden rounded-2xl bg-[#F7F1E5] border border-gold-500/35 p-3 flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-mono font-bold uppercase text-gold-600 mr-1">Chart Brush:</span>
-            <button type="button" data-od-brush="caries" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-800 border border-rose-500/45">Carious (D)</button>
-            <button type="button" data-od-brush="filled" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-500/20 text-blue-800 border border-blue-500/45">Filled (F)</button>
-            <button type="button" data-od-brush="missing" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-500/20 text-slate-800 border border-slate-500/45">Missing (M)</button>
-            <button type="button" data-od-brush="rct" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-900 border border-amber-500/45">RCT</button>
-            <button type="button" data-od-brush="crown" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-800 border border-emerald-500/45">Crown</button>
-            <button type="button" data-od-brush="clear" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-[#26344D] border border-[#0F1C36]/20">Eraser</button>
+            <span class="text-[11px] font-mono font-bold uppercase text-gold-600 mr-1">Surface Brush:</span>
+            <button type="button" data-od-brush="caries" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-800 border border-rose-500/45">Decayed (DS)</button>
+            <button type="button" data-od-brush="filled" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-blue-500/20 text-blue-800 border border-blue-500/45">Filled (FS)</button>
+            <button type="button" data-od-brush="missing" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-500/20 text-slate-800 border border-slate-500/45">Missing (MS)</button>
+            <button type="button" data-od-brush="crown" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-800 border border-emerald-500/45">Crown (FS)</button>
+            <button type="button" data-od-brush="rct" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-900 border border-amber-500/45">RCT</button>
+            <button type="button" data-od-brush="clear" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white text-[#26344D] border border-[#0F1C36]/20">Eraser</button>
           </div>
-          <button type="button" id="od-reset-chart" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-500/12 border border-rose-500/35 text-rose-700 hover:bg-rose-500/20">Reset All Marks</button>
+          <button type="button" id="od-reset-chart" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-rose-500/12 border border-rose-500/35 text-rose-700 hover:bg-rose-500/20">Reset Active Dentition</button>
         </div>
 
         <!-- Quiz Prompt Bar (Visible in Quiz Mode) -->
         <div id="od-quiz-bar" class="hidden rounded-2xl bg-clinical-400/12 border border-clinical-400/40 p-3.5"></div>
 
-        <!-- Main Interactive Layout: Arch SVG + Clinical Inspector -->
+        <!-- Main Interactive Layout: Arch SVG + Surface Pad / Clinical Inspector -->
         <div class="grid lg:grid-cols-12 gap-6 items-start">
-          <!-- Left: Parabolic 32-Tooth Arch SVG -->
           <div class="lg:col-span-7">
             <div class="od-stage rounded-2xl p-2 sm:p-4">
               <svg id="od-arch-svg" viewBox="0 0 680 440" class="w-full h-auto select-none relative z-10" aria-label="Interactive 32-Tooth Dental Odontogram"></svg>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 px-1 text-[11px] text-[#526077]">
-              <span>Orientation matches standard clinical dental chart &amp; OPG view</span>
-              <span class="font-mono text-gold-600 font-semibold">Tap any crown to inspect</span>
+              <span>Red = Decayed Surface (DS/ds) &bull; Blue = Filled Surface (FS/fs) &bull; X = Missing</span>
+              <span class="font-mono text-gold-600 font-semibold">Tap tooth &rarr; paint M / D / B / L / O surfaces</span>
             </div>
           </div>
 
-          <!-- Right: Tooth Clinical Monograph Card -->
           <div class="lg:col-span-5">
             <div id="od-inspector-card" class="rounded-2xl bg-[#F7F1E5]/85 border border-gold-500/30 p-4 sm:p-5 shadow-sm"></div>
           </div>
@@ -1214,22 +1828,48 @@
       </div>
     `;
 
-    // Place cleanly right above #anatomy-lab (or before footer)
     const anatomySec = document.getElementById("anatomy-lab");
-    if (anatomySec) {
-      anatomySec.insertAdjacentElement("beforebegin", section);
-    } else {
-      const mainEl = document.querySelector("main") || document.body;
-      mainEl.appendChild(section);
-    }
+    if (anatomySec) anatomySec.insertAdjacentElement("beforebegin", section);
+    else (document.querySelector("main") || document.body).appendChild(section);
 
-    // Navigation is managed centrally by assets/common.js
-
-    // Wire all Odontogram interactions
     section.addEventListener("click", (e) => {
       const toothG = e.target.closest("[data-od-tooth]");
       if (toothG) {
         handleToothClick(toothG.getAttribute("data-od-tooth"));
+        return;
+      }
+
+      const surfEl = e.target.closest("[data-od-surf]");
+      if (surfEl) {
+        applySurfaceToggle(odState.selectedId, surfEl.getAttribute("data-od-surf"));
+        return;
+      }
+
+      const wholeEl = e.target.closest("[data-od-whole]");
+      if (wholeEl) {
+        applyWholeToothAction(odState.selectedId, wholeEl.getAttribute("data-od-whole"));
+        return;
+      }
+
+      const jumpEl = e.target.closest("[data-od-jump]");
+      if (jumpEl) {
+        odState.selectedId = jumpEl.getAttribute("data-od-jump");
+        renderOdontogramSvg();
+        renderInspectorCard();
+        return;
+      }
+
+      if (e.target.closest("#od-toggle-3rd")) {
+        odState.includeThirdMolars = !odState.includeThirdMolars;
+        renderOdontogramSvg();
+        renderInspectorCard();
+        renderScoreboard();
+        notify(odState.includeThirdMolars ? "32-Tooth Mode: Third molars included (Max DMFS 148)." : "28-Tooth Standard Mode: Third molars excluded (Max DMFS 128).");
+        return;
+      }
+
+      if (e.target.closest("#od-copy-report")) {
+        copyIndexReport();
         return;
       }
 
@@ -1241,7 +1881,7 @@
         if (odState.mode === "quiz") startNextQuizQuestion();
         renderOdontogramSvg();
         renderInspectorCard();
-        renderDmftBanner();
+        renderScoreboard();
         return;
       }
 
@@ -1250,6 +1890,7 @@
         odState.notation = notBtn.dataset.odNot;
         syncToolbarPills();
         renderOdontogramSvg();
+        renderInspectorCard();
         return;
       }
 
@@ -1261,6 +1902,8 @@
         if (odState.mode === "quiz") startNextQuizQuestion();
         syncToolbarPills();
         renderOdontogramSvg();
+        renderInspectorCard();
+        renderScoreboard();
         return;
       }
 
@@ -1268,16 +1911,17 @@
       if (brushBtn) {
         odState.brush = brushBtn.dataset.odBrush;
         syncToolbarPills();
+        renderInspectorCard();
         return;
       }
 
       if (e.target.closest("#od-reset-chart")) {
-        getActiveList().forEach((t) => delete odState.chartMarks[t.id]);
+        getActiveList().forEach((t) => delete odState.chartData[t.id]);
         saveMarks();
         renderOdontogramSvg();
         renderInspectorCard();
-        renderDmftBanner();
-        notify("Cleared dental chart markings.");
+        renderScoreboard();
+        notify(`Cleared ${odState.dentition === "permanent" ? "Permanent DMFT/DMFS" : "Primary dft/dfs"} markings.`);
         return;
       }
 
@@ -1306,7 +1950,7 @@
     syncToolbarPills();
     renderOdontogramSvg();
     renderInspectorCard();
-    renderDmftBanner();
+    renderScoreboard();
     if (typeof attachSpotlightListeners === "function") attachSpotlightListeners();
   }
 
