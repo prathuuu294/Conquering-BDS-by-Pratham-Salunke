@@ -4,49 +4,40 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Interactive Dental Labs &amp; 32-Tooth Odontogram — Conquering BDS</title>
+  <meta name="description" content="Interactive BDS labs: a 32-tooth odontogram with FDI, Universal and Palmer notation, tooth structure explorer, Kennedy classification, OHI-S and DMFT practice." />
+  <meta name="theme-color" content="#0F1C36" />
+  <link rel="canonical" href="https://prathuuu294.github.io/Conquering-BDS-by-Pratham-Salunke/labs.html" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/img/favicon-32.png" />
+  <link rel="apple-touch-icon" href="./assets/img/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Conquering BDS" />
+  <meta property="og:image" content="https://prathuuu294.github.io/Conquering-BDS-by-Pratham-Salunke/assets/img/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            display: ['Cinzel', 'serif'],
-            sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace']
-          },
-          colors: {
-            obsidian: '#FAF6EE',
-            midnight: '#F3ECE0',
-            navyink: '#0F1C36',
-            gold: { 300: '#9A6B12', 400: '#B5831D', 500: '#C8962E', 600: '#7C5308' },
-            clinical: { 300: '#0369A1', 400: '#0284C7', 500: '#0E7490' }
-          }
-        }
-      }
-    };
-  </script>
+  <script src="./assets/tailwind-config.js"></script>
   <link rel="stylesheet" href="./assets/theme.css" />
+  <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
   <script src="./assets/common.js"></script>
 </head>
-<body class="antialiased selection:bg-gold-500/25 selection:text-gold-600">
+<body>
   <div id="cbds-header-mount"></div>
 
   <main id="top" class="relative z-10">
     <!-- LABS HEADER BANNER -->
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-2">
-      <div class="glass-panel rounded-3xl p-5 sm:p-7 border-gold-500/35 flex flex-col md:flex-row md:items-center justify-between gap-4 reveal visible">
-        <div>
-          <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-gold-600">Interactive Clinical &amp; Anatomy Simulators</span>
-          <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F1C36] mt-1">Conquering BDS Interactive Labs</h1>
-          <p class="text-xs sm:text-sm text-[#475569] mt-1">Master tooth morphology, notation systems, endodontic access, DMFT charting, and histological cross-sections.</p>
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-2" aria-labelledby="labs-title">
+      <div class="glass-panel rounded-3xl p-5 sm:p-7 flex flex-col gap-5 reveal visible">
+        <div class="space-y-1.5">
+          <p class="cb-eyebrow">Interactive clinical &amp; anatomy simulators</p>
+          <h1 id="labs-title" class="cb-h2">Conquering BDS Interactive Labs</h1>
+          <p class="text-sm text-[#526077] max-w-3xl">Master tooth morphology, notation systems, endodontic access, DMFT charting and histological cross-sections.</p>
         </div>
-        <div class="flex flex-wrap gap-2 shrink-0">
+        <nav class="flex flex-wrap gap-2" aria-label="Jump to a lab">
           <a href="#odontogram-lab" class="btn-luxury px-4 py-2.5 rounded-xl text-xs font-bold">32-Tooth Odontogram</a>
           <a href="#anatomy-lab" class="btn-glass px-4 py-2.5 rounded-xl text-xs font-bold">Tooth Cross-Section</a>
-        </div>
+        </nav>
       </div>
     </section>
 
@@ -54,12 +45,12 @@
 
     <!-- INTERACTIVE DENTISTRY OBJECT: TOOTH ANATOMY EXPLORER -->
     <section id="anatomy-lab" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div class="glass-panel rounded-3xl p-6 sm:p-10 border-clinical-400/30 reveal visible">
+      <div class="glass-panel rounded-3xl p-6 sm:p-10 reveal visible">
         <div class="grid lg:grid-cols-12 gap-8 items-center">
           <div class="lg:col-span-5 flex flex-col items-center">
             <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-clinical-300 mb-3">Interactive Dental Explorer</span>
             <div class="w-64 h-72 relative flex items-center justify-center rounded-2xl bg-[#0B1324] border-2 border-gold-500/45 p-3 shadow-lg">
-              <svg viewBox="0 0 240 270" class="w-full h-full drop-shadow-[0_0_20px_rgba(56,189,248,0.22)]">
+              <svg viewBox="0 0 240 270" class="w-full h-full drop-shadow-[0_0_20px_rgba(56,189,248,0.22)]" role="group" aria-label="Tooth cross-section: choose a layer">
                 <defs>
                   <linearGradient id="enamelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="#F8FAFC" /><stop offset="55%" stop-color="#CBD5E1" /><stop offset="100%" stop-color="#94A3B8" />
@@ -71,10 +62,10 @@
                     <stop offset="0%" stop-color="#38BDF8" /><stop offset="100%" stop-color="#0284C7" />
                   </linearGradient>
                 </defs>
-                <path id="zone-periodontium" data-layer="periodontium" class="tooth-zone" d="M36 142 C36 225, 68 258, 120 258 C172 258, 204 225, 204 142 C188 150, 174 145, 168 138 L72 138 C66 145, 52 150, 36 142 Z" fill="rgba(56, 189, 248, 0.14)" stroke="#38BDF8" stroke-width="1.8" stroke-dasharray="4 3" />
-                <path id="zone-enamel" data-layer="enamel" class="tooth-zone active-zone" d="M52 118 C42 74, 58 26, 94 28 C108 29, 114 40, 120 40 C126 40, 132 29, 146 28 C182 26, 198 74, 188 118 C182 134, 166 138, 152 136 L88 136 C74 138, 58 134, 52 118 Z" fill="url(#enamelGrad)" stroke="#F5DF9A" stroke-width="2" />
-                <path id="zone-dentin" data-layer="dentin" class="tooth-zone" d="M68 112 C62 82, 74 48, 98 50 C110 51, 115 58, 120 58 C125 58, 130 51, 142 50 C166 48, 178 82, 172 112 L166 148 C164 195, 156 238, 142 242 C131 245, 126 196, 120 176 C114 196, 109 245, 98 242 C84 238, 76 195, 74 148 Z" fill="url(#dentinGrad)" stroke="#FFF7D6" stroke-width="1.4" />
-                <path id="zone-pulp" data-layer="pulp" class="tooth-zone" d="M90 106 C90 86, 102 76, 112 82 L120 87 L128 82 C138 76, 150 86, 150 106 C150 124, 142 136, 140 162 L139 224 C139 229, 134 229, 133 222 L129 156 C126 142, 114 142, 111 156 L107 222 C106 229, 101 229, 101 224 L100 162 C98 136, 90 124, 90 106 Z" fill="url(#pulpGrad)" stroke="#E0F2FE" stroke-width="1.4" />
+                <path id="zone-periodontium" data-layer="periodontium" tabindex="0" role="button" aria-label="Periodontium layer" class="tooth-zone" d="M36 142 C36 225, 68 258, 120 258 C172 258, 204 225, 204 142 C188 150, 174 145, 168 138 L72 138 C66 145, 52 150, 36 142 Z" fill="rgba(56, 189, 248, 0.14)" stroke="#38BDF8" stroke-width="1.8" stroke-dasharray="4 3" />
+                <path id="zone-enamel" data-layer="enamel" tabindex="0" role="button" aria-label="Enamel layer" class="tooth-zone active-zone" d="M52 118 C42 74, 58 26, 94 28 C108 29, 114 40, 120 40 C126 40, 132 29, 146 28 C182 26, 198 74, 188 118 C182 134, 166 138, 152 136 L88 136 C74 138, 58 134, 52 118 Z" fill="url(#enamelGrad)" stroke="#F5DF9A" stroke-width="2" />
+                <path id="zone-dentin" data-layer="dentin" tabindex="0" role="button" aria-label="Dentin layer" class="tooth-zone" d="M68 112 C62 82, 74 48, 98 50 C110 51, 115 58, 120 58 C125 58, 130 51, 142 50 C166 48, 178 82, 172 112 L166 148 C164 195, 156 238, 142 242 C131 245, 126 196, 120 176 C114 196, 109 245, 98 242 C84 238, 76 195, 74 148 Z" fill="url(#dentinGrad)" stroke="#FFF7D6" stroke-width="1.4" />
+                <path id="zone-pulp" data-layer="pulp" tabindex="0" role="button" aria-label="Dental pulp layer" class="tooth-zone" d="M90 106 C90 86, 102 76, 112 82 L120 87 L128 82 C138 76, 150 86, 150 106 C150 124, 142 136, 140 162 L139 224 C139 229, 134 229, 133 222 L129 156 C126 142, 114 142, 111 156 L107 222 C106 229, 101 229, 101 224 L100 162 C98 136, 90 124, 90 106 Z" fill="url(#pulpGrad)" stroke="#E0F2FE" stroke-width="1.4" />
               </svg>
             </div>
             <p class="text-xs font-medium text-[#526077] mt-2.5">Click any anatomical layer to inspect high-yield BDS pearls</p>
@@ -93,7 +84,7 @@
               <button type="button" data-layer="periodontium" class="layer-btn px-4 py-2 rounded-xl text-xs font-bold border transition">Periodontium</button>
             </div>
 
-            <div id="layer-detail-card" class="rounded-2xl bg-[#FFFDF9]/90 border border-gold-500/30 p-5 space-y-3 shadow-sm"></div>
+            <div id="layer-detail-card" class="rounded-2xl bg-[#FBF9F4] border border-[#0F1C36]/10 p-5 space-y-3" aria-live="polite"></div>
           </div>
         </div>
       </div>
@@ -154,6 +145,7 @@
       document.querySelectorAll(".tooth-zone").forEach((el) => el.classList.toggle("active-zone", el.dataset.layer === layerKey));
       document.querySelectorAll(".layer-btn").forEach((btn) => {
         const active = btn.dataset.layer === layerKey;
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
         btn.className = active
           ? "layer-btn px-4 py-2 rounded-xl text-xs font-bold border border-clinical-400 bg-clinical-400/15 text-clinical-300 transition"
           : "layer-btn px-4 py-2 rounded-xl text-xs font-bold border border-[#0F1C36]/12 bg-white/75 text-[#26344D] hover:border-gold-500/60 transition";
@@ -180,7 +172,12 @@
       CBDS.initPage("labs");
       renderToothLayer("enamel");
 
-      document.querySelectorAll(".tooth-zone").forEach((el) => el.addEventListener("click", () => renderToothLayer(el.dataset.layer)));
+      document.querySelectorAll(".tooth-zone").forEach((el) => {
+        el.addEventListener("click", () => renderToothLayer(el.dataset.layer));
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); renderToothLayer(el.dataset.layer); }
+        });
+      });
       document.getElementById("layer-buttons").addEventListener("click", (e) => {
         const btn = e.target.closest(".layer-btn");
         if (btn) renderToothLayer(btn.dataset.layer);
@@ -1134,7 +1131,7 @@
       ].filter(Boolean).join(" ");
 
       itemsHtml += `
-        <g class="${extraCls}" data-od-tooth="${tooth.id}" opacity="${isDimmed3rd ? "0.42" : "1"}" role="button" tabindex="0" aria-label="${esc(tooth.spec.name)} (${lbl})">
+        <g class="${extraCls}" data-od-tooth="${tooth.id}" opacity="${isDimmed3rd ? "0.42" : "1"}" role="button" tabindex="0" aria-label="${esc(tooth.spec.name)} ${esc(lbl)}">
           <g transform="translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${rot.toFixed(1)})">
             <path class="od-crown" d="${crown}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="${isSelected ? 2.6 : 1.7}" />
             <path d="${grooves}" fill="none" stroke="${grooveCol}" stroke-width="1.1" stroke-linecap="round" />
@@ -1143,6 +1140,7 @@
             ${rctDot}
           </g>
           <text
+            aria-hidden="true"
             x="${labelX.toFixed(1)}"
             y="${(labelY + 3.5).toFixed(1)}"
             text-anchor="middle"
@@ -1831,6 +1829,19 @@
     const anatomySec = document.getElementById("anatomy-lab");
     if (anatomySec) anatomySec.insertAdjacentElement("beforebegin", section);
     else (document.querySelector("main") || document.body).appendChild(section);
+
+    // Keyboard: Enter / Space selects the focused tooth (teeth are tabbable role="button" groups)
+    section.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const toothG = e.target.closest && e.target.closest("[data-od-tooth]");
+      if (!toothG) return;
+      e.preventDefault();
+      const id = toothG.getAttribute("data-od-tooth");
+      handleToothClick(id);
+      // the arch re-renders on selection: hand focus back to the same tooth
+      const again = section.querySelector('[data-od-tooth="' + id + '"]');
+      if (again && typeof again.focus === "function") again.focus();
+    });
 
     section.addEventListener("click", (e) => {
       const toothG = e.target.closest("[data-od-tooth]");

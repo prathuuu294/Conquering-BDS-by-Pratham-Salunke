@@ -4,31 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BDS Textbook Oracle &amp; Combined PDF Studio — Conquering BDS</title>
+  <meta name="description" content="Search 50+ standard BDS textbooks by year, subject and book. Get cited concept notes, LAQ/SAQ answers, viva pearls, MCQs and figures, then build a combined PDF study guide." />
+  <meta name="theme-color" content="#0F1C36" />
+  <link rel="canonical" href="https://prathuuu294.github.io/Conquering-BDS-by-Pratham-Salunke/oracle.html" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/img/favicon-32.png" />
+  <link rel="apple-touch-icon" href="./assets/img/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Conquering BDS" />
+  <meta property="og:image" content="https://prathuuu294.github.io/Conquering-BDS-by-Pratham-Salunke/assets/img/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            display: ['Cinzel', 'serif'],
-            sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace']
-          },
-          colors: {
-            obsidian: '#FAF6EE',
-            midnight: '#F3ECE0',
-            navyink: '#0F1C36',
-            gold: { 300: '#9A6B12', 400: '#B5831D', 500: '#C8962E', 600: '#7C5308' },
-            clinical: { 300: '#0369A1', 400: '#0284C7', 500: '#0E7490' }
-          }
-        }
-      }
-    };
-  </script>
+  <script src="./assets/tailwind-config.js"></script>
   <link rel="stylesheet" href="./assets/theme.css" />
+  <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="./assets/common.js"></script>
 <!-- CBDS_RICH_FORMATTERS_START -->
@@ -125,17 +116,17 @@
 </script>
 <!-- CBDS_RICH_FORMATTERS_END -->
 </head>
-<body class="antialiased selection:bg-gold-500/25 selection:text-gold-600">
+<body>
   <div id="cbds-header-mount"></div>
 
   <main id="top" class="relative z-10">
     <!-- AI ORACLE COMMAND CENTER -->
     <section id="oracle" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12">
-      <div class="glass-panel rounded-3xl p-5 sm:p-8 border-gold-500/35 reveal visible">
+      <div class="glass-panel rounded-3xl p-5 sm:p-8 reveal visible">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <div>
-            <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-clinical-300">Clinical Knowledge Engine &bull; Multi-Topic PDF Studio</span>
-            <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#0F1C36] mt-1">Ask the BDS Textbook Oracle</h1>
+            <p class="cb-eyebrow cb-eyebrow--info">Clinical knowledge engine &bull; Multi-topic PDF studio</p>
+            <h1 class="cb-h2 mt-1.5">Ask the BDS Textbook Oracle</h1>
           </div>
           <div id="mode-status-pill" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-clinical-400/12 border border-clinical-400/35 text-clinical-300 text-xs font-semibold self-start md:self-auto">
             <span class="w-2 h-2 rounded-full bg-clinical-400"></span>
@@ -144,7 +135,7 @@
         </div>
 
         <!-- Filters + Query Form -->
-        <form id="oracle-form" class="space-y-4">
+        <form id="oracle-form" class="space-y-4" role="search" aria-label="Search the textbook library">
           <div class="grid sm:grid-cols-2 lg:grid-cols-12 gap-3">
             <!-- BDS Year Selector -->
             <div class="lg:col-span-3">
@@ -168,7 +159,7 @@
             <div class="sm:col-span-2 lg:col-span-5">
               <label for="oracle-input" class="block text-[11px] font-mono font-bold uppercase tracking-wider text-[#526077] mb-1.5">Topic, Question, or Diagram Request</label>
               <div class="flex gap-2">
-                <input id="oracle-input" type="text" placeholder="e.g., Ameloblastoma, OKC, Class II cavity..." class="flex-1 min-w-0 rounded-xl bg-[#FFFDF9] border border-[#0F1C36]/15 px-4 py-3 text-sm text-[#0F1C36] placeholder-slate-400 focus:outline-none focus:border-gold-500 shadow-sm transition" />
+                <input id="oracle-input" type="search" autocomplete="off" enterkeyhint="search" placeholder="e.g., Ameloblastoma, OKC, Class II cavity..." class="flex-1 min-w-0 rounded-xl bg-[#FFFDF9] border border-[#0F1C36]/15 px-4 py-3 text-sm text-[#0F1C36] placeholder-slate-400 focus:outline-none focus:border-gold-500 shadow-sm transition" />
                 <button type="submit" class="btn-luxury px-4 sm:px-5 py-3 rounded-xl text-sm shrink-0">Search</button>
                 <button id="btn-add-input-bundle" type="button" title="Add typed topic(s) to Combined PDF Bundle" class="btn-glass px-3 py-3 rounded-xl text-xs font-bold text-gold-600 border-gold-500/45 shrink-0">+ PDF</button>
               </div>
@@ -176,8 +167,8 @@
           </div>
 
           <!-- Study Mode Pills -->
-          <div class="flex flex-wrap items-center gap-2 pt-1">
-            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-[#526077] mr-1">Study Mode:</span>
+          <div class="flex flex-wrap items-center gap-2 pt-1" role="group" aria-labelledby="study-mode-label">
+            <span id="study-mode-label" class="text-[11px] font-mono font-bold uppercase tracking-wider text-[#526077] mr-1">Study Mode:</span>
             <button type="button" data-mode="concept" class="mode-pill px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">Concept Deep-Dive</button>
             <button type="button" data-mode="exam" class="mode-pill px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">LAQ / SAQ Exam</button>
             <button type="button" data-mode="viva" class="mode-pill px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">Clinical &amp; Viva</button>
@@ -213,7 +204,7 @@
             </div>
 
             <div class="flex flex-col sm:flex-row gap-2">
-              <input id="cbds-bundle-input" type="text" placeholder="Type one or comma-separated topics (e.g., Ameloblastoma, OKC, OSMF)..." class="flex-1 min-w-0 rounded-xl bg-[#FFFDF9] border border-[#0F1C36]/15 px-3.5 py-2 text-xs text-[#0F1C36] placeholder-slate-400 focus:outline-none focus:border-gold-500 transition" />
+              <input id="cbds-bundle-input" type="text" aria-label="Add topics to the combined PDF (comma separated)" placeholder="Type one or comma-separated topics (e.g., Ameloblastoma, OKC, OSMF)..." class="flex-1 min-w-0 rounded-xl bg-[#FFFDF9] border border-[#0F1C36]/15 px-3.5 py-2 text-xs text-[#0F1C36] placeholder-slate-400 focus:outline-none focus:border-gold-500 transition" />
               <button id="cbds-bundle-add-btn" type="button" class="btn-glass px-3.5 py-2 rounded-xl text-xs font-bold text-gold-600 border-gold-500/45 shrink-0">+ Add Topic(s)</button>
             </div>
 
@@ -231,7 +222,7 @@
               </div>
             </div>
 
-            <div id="cbds-bundle-progress-wrap" class="hidden space-y-1.5 pt-1">
+            <div id="cbds-bundle-progress-wrap" class="hidden space-y-1.5 pt-1" role="status" aria-live="polite">
               <div class="flex items-center justify-between text-[11px]">
                 <span id="cbds-bundle-progress-text" class="text-clinical-300 font-semibold">Preparing combined PDF...</span>
                 <span id="cbds-bundle-progress-pct" class="font-mono text-gold-600 font-bold">0%</span>
@@ -244,24 +235,24 @@
         </form>
 
         <!-- Loading State -->
-        <div id="oracle-loading" class="hidden mt-8 py-10 text-center space-y-3">
+        <div id="oracle-loading" class="hidden mt-8 py-10 text-center space-y-3" role="status" aria-live="polite">
           <div class="w-10 h-10 mx-auto rounded-full border-2 border-gold-500/35 border-t-clinical-400 animate-spin"></div>
           <p class="text-sm text-[#26344D] font-semibold">Searching textbook index &amp; retrieving figures...</p>
         </div>
 
         <!-- Oracle Result Container -->
-        <div id="oracle-result" class="mt-8 border-t border-gold-500/25 pt-7"></div>
+        <div id="oracle-result" class="mt-8 border-t border-[#0F1C36]/10 pt-7" aria-live="polite"></div>
       </div>
     </section>
   </main>
 
   <!-- FIGURE LIGHTBOX MODAL -->
-  <div id="lightbox-modal" class="hidden fixed inset-0 z-50 bg-[#0F1C36]/65 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="glass-panel rounded-3xl max-w-3xl w-full p-5 sm:p-6 border-clinical-400/45 bg-[#FAF6EE]/95 space-y-4">
+  <div id="lightbox-modal" class="cb-modal hidden fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+    <div class="cb-modal__panel max-w-3xl w-full p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between gap-4">
-        <div id="lightbox-title" class="font-display text-base sm:text-lg font-bold text-[#0F1C36]"></div>
-        <button id="close-lightbox" type="button" class="text-[#526077] hover:text-[#0F1C36] p-1 shrink-0">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        <h2 id="lightbox-title" class="text-base sm:text-lg font-extrabold tracking-tight text-[#0F1C36]"></h2>
+        <button id="close-lightbox" type="button" class="btn-glass w-9 h-9 rounded-xl shrink-0" aria-label="Close figure">
+          <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
       </div>
       <div id="lightbox-media" class="rounded-2xl bg-[#FFFDF9] border border-[#0F1C36]/12 p-4 flex items-center justify-center max-h-[65vh] overflow-auto"></div>
@@ -459,6 +450,7 @@
     function updateModePills() {
       document.querySelectorAll(".mode-pill").forEach((btn) => {
         const active = btn.dataset.mode === state.selectedMode;
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
         btn.className = active
           ? "mode-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-gold-500 bg-gold-500/15 text-gold-600 shadow-sm shadow-gold-500/15 transition"
           : "mode-pill px-3.5 py-1.5 rounded-full text-xs font-semibold border border-[#0F1C36]/12 bg-white/75 text-[#26344D] hover:border-clinical-400/60 hover:text-clinical-300 transition";
