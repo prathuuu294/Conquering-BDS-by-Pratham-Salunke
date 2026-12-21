@@ -203,10 +203,10 @@ window.BDS_CURRICULUM = {
 
   function updateHeaderBadges() {
     const bmEl = document.getElementById("bookmark-count");
-    if (bmEl) bmEl.textContent = bookmarks.length;
+    if (bmEl) { bmEl.textContent = bookmarks.length; bmEl.dataset.count = bookmarks.length; }
 
     const qEl = document.getElementById("nav-pdf-count");
-    if (qEl) qEl.textContent = bundleQueue.length;
+    if (qEl) { qEl.textContent = bundleQueue.length; qEl.dataset.count = bundleQueue.length; }
   }
 
   function isTopicQueued(topicName) {
@@ -289,34 +289,26 @@ window.BDS_CURRICULUM = {
     const list = document.getElementById("bookmarks-list");
     if (!list) return;
     if (bookmarks.length === 0) {
-      list.innerHTML = '<p class="text-xs text-[#526077] py-6 text-center">No saved topics yet. Tap "Save Topic ☆" on any study guide to keep it handy for revision.</p>';
+      list.innerHTML = '<p class="text-sm text-[#526077] py-8 text-center">No saved topics yet. Use \u201cSave Topic\u201d on any study guide to keep it handy for revision.</p>';
       return;
     }
     list.innerHTML = bookmarks
       .map(
         (b, idx) => `
-        <div class="flex items-center justify-between gap-3 rounded-xl bg-[#FFFDF9]/90 border border-[#0F1C36]/12 px-4 py-3">
-          <button type="button" data-open-bookmark="${idx}" class="text-left flex-1">
-            <div class="text-sm font-semibold text-gold-600 hover:underline">${esc(b.title)}</div>
-            <div class="text-[11px] text-[#526077]">${esc(b.subject)} &bull; ${esc(b.year)}</div>
+        <div class="flex items-center justify-between gap-3 rounded-xl bg-[#FBF9F4] border border-[#0F1C36]/10 px-4 py-3">
+          <button type="button" data-open-bookmark="${idx}" class="text-left flex-1 min-w-0">
+            <div class="text-sm font-semibold text-[#0F1C36] hover:underline truncate">${esc(b.title)}</div>
+            <div class="text-xs text-[#526077]">${esc(b.subject)} &bull; ${esc(b.year)}</div>
           </button>
-          <button type="button" data-remove-bookmark="${idx}" class="text-xs text-[#526077] hover:text-rose-600 px-2 py-1">Remove</button>
+          <button type="button" data-remove-bookmark="${idx}" aria-label="Remove ${esc(b.title)} from saved topics" class="text-xs font-semibold text-[#526077] hover:text-[#B42318] px-2 py-1 rounded-lg">Remove</button>
         </div>`
       )
       .join("");
   }
 
-  function attachSpotlightListeners() {
-    document.querySelectorAll(".glass-panel").forEach((panel) => {
-      if (panel.dataset.spotlightBound) return;
-      panel.dataset.spotlightBound = "1";
-      panel.addEventListener("mousemove", (e) => {
-        const rect = panel.getBoundingClientRect();
-        panel.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
-        panel.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
-      });
-    });
-  }
+  // The cursor-follow "spotlight" highlight was retired with the new design system.
+  // The function stays so existing pages that call it keep working.
+  function attachSpotlightListeners() {}
 
   function initScrollAnimations() {
     const bar = document.getElementById("scroll-progress");
@@ -344,92 +336,137 @@ window.BDS_CURRICULUM = {
     document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
   }
 
+  // ---- Modal + menu helpers (shared) -------------------------------------
+  let lastFocusedBeforeModal = null;
+
+  function openBookmarksModal(trigger) {
+    const modal = document.getElementById("bookmarks-modal");
+    if (!modal) return;
+    lastFocusedBeforeModal = trigger || document.activeElement;
+    renderBookmarksModal();
+    modal.classList.remove("hidden");
+    const closeBtn = document.getElementById("close-bookmarks");
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeBookmarksModal() {
+    const modal = document.getElementById("bookmarks-modal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    modal.classList.add("hidden");
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") lastFocusedBeforeModal.focus();
+  }
+
+  function setMobileMenu(open) {
+    const btn = document.getElementById("btn-mobile-menu");
+    const menu = document.getElementById("mobile-menu");
+    if (!btn || !menu) return;
+    menu.classList.toggle("hidden", !open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  // Esc closes whichever overlay is open (bookmarks, figure lightbox, textbook vault, mobile menu)
+  function bindGlobalKeys() {
+    if (window._cbdsKeysBound) return;
+    window._cbdsKeysBound = true;
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const lightbox = document.getElementById("lightbox-modal");
+      if (lightbox && !lightbox.classList.contains("hidden")) { lightbox.classList.add("hidden"); return; }
+      const vault = document.getElementById("cbds-vault-modal");
+      if (vault && vault.classList.contains("is-open")) { vault.classList.remove("is-open"); return; }
+      const bm = document.getElementById("bookmarks-modal");
+      if (bm && !bm.classList.contains("hidden")) { closeBookmarksModal(); return; }
+      const menu = document.getElementById("mobile-menu");
+      if (menu && !menu.classList.contains("hidden")) {
+        setMobileMenu(false);
+        const btn = document.getElementById("btn-mobile-menu");
+        if (btn) btn.focus();
+      }
+    });
+  }
+
   function injectSharedChrome(activePage) {
     activePageName = activePage || "home";
 
     if (!document.getElementById("scroll-progress")) {
       document.body.insertAdjacentHTML(
         "afterbegin",
-        `<div id="scroll-progress"></div><div class="ambient-bg"></div><div class="grid-overlay"></div>`
+        `<a class="skip-link" href="#top">Skip to main content</a><div id="scroll-progress" aria-hidden="true"></div>`
       );
     }
+    const mainEl = document.getElementById("top");
+    if (mainEl && !mainEl.hasAttribute("tabindex")) mainEl.setAttribute("tabindex", "-1");
 
-    const navCls = (page) =>
-      activePageName === page
-        ? "nav-link-active px-3 py-1.5 rounded-xl text-sm font-bold transition-colors"
-        : "px-3 py-1.5 rounded-xl text-sm font-semibold text-[#26344D] hover:text-gold-600 hover:bg-gold-500/10 transition-colors";
-
-    const mobCls = (page) =>
-      activePageName === page
-        ? "mobile-nav-link block py-2.5 px-3 rounded-lg bg-gold-500/15 text-gold-600 font-bold"
-        : "mobile-nav-link block py-2.5 px-3 rounded-lg hover:bg-gold-500/10 text-[#0F1C36]";
-
+    const cur = (page) => (activePageName === page ? ' aria-current="page"' : "");
     const primaryCtaHref = activePageName === "oracle" ? "./labs.html" : "./oracle.html";
     const primaryCtaDesktop = activePageName === "oracle" ? "Dental Labs" : "Start Studying";
     const primaryCtaMobile = activePageName === "oracle" ? "Labs" : "Study";
 
-    const crestFallbackSvg = `<svg viewBox="0 0 64 64" class="w-9 h-9 hidden" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    const crestFallbackSvg = `<svg viewBox="0 0 64 64" class="w-7 h-7 hidden" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <circle cx="32" cy="32" r="28" stroke="#C9A24B" stroke-width="2" />
-      <circle cx="32" cy="32" r="24.5" stroke="#F8F5EE" stroke-width="1" stroke-opacity="0.8" />
       <path d="M22 23C22 18 26 16 32 18C38 16 42 18 42 23C42 28 39 32 38 38C37.5 41 35.5 41 34.5 37L32 31L29.5 37C28.5 41 26.5 41 26 38C25 32 22 28 22 23Z" stroke="#C9A24B" stroke-width="2.1" stroke-linejoin="round" />
       <path d="M16 41C21 39 27 40 32 43C37 40 43 39 48 41" stroke="#F8F5EE" stroke-width="1.9" stroke-linecap="round" />
-      <path d="M17 44.5C22 43 27 44 32 46.5C37 44 42 43 47 44.5" stroke="#C9A24B" stroke-width="1.6" stroke-linecap="round" />
     </svg>`;
+    // Small optimised crest; falls back to the original logo, then to the inline SVG
+    const logoOnError = "if(!this.dataset.f){this.dataset.f=1;this.src='./logo.png?v=4';}else{this.style.display='none';this.nextElementSibling.style.display='block';}";
+
+    const iconQueue = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>`;
+    const iconSaved = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"/></svg>`;
 
     const headerEl = document.getElementById("cbds-header-mount");
     if (headerEl) {
       headerEl.innerHTML = `
         <header class="glass-nav sticky top-0 z-50">
-          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-3">
-            <a href="./index.html" class="flex items-center gap-3 group shrink-0">
-              <div class="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-gold-500/65 shadow-md shadow-gold-500/20 bg-[#0B1324] flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-                <img id="brand-logo-header" src="./logo.png?v=4" alt="Conquering BDS Crest" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" class="w-full h-full object-cover" />
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3" style="height:var(--cb-header-h)">
+            <a href="./index.html" class="cb-brand" aria-label="Conquering BDS by Pratham Salunke — home">
+              <span class="cb-brand__mark">
+                <img id="brand-logo-header" src="./assets/img/logo-160.webp" width="40" height="40" alt="" decoding="async" onerror="${logoOnError}" />
                 ${crestFallbackSvg}
-              </div>
-              <div class="leading-tight">
-                <div class="font-display font-bold text-sm sm:text-lg tracking-wider text-gold-gradient">CONQUERING BDS</div>
-                <div class="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-clinical-300">by Pratham Salunke</div>
-              </div>
+              </span>
+              <span class="min-w-0">
+                <span class="cb-brand__name">CONQUERING BDS</span>
+                <span class="cb-brand__by">by Pratham Salunke</span>
+              </span>
             </a>
 
-            <nav class="hidden md:flex items-center gap-2">
-              <a href="./index.html" class="${navCls("home")}">Home &amp; Syllabus</a>
-              <a href="./oracle.html" class="${navCls("oracle")}">Textbook Oracle</a>
-              <a href="./labs.html" class="${navCls("labs")}">Interactive Labs</a>
+            <nav class="cb-nav hidden md:flex items-center" aria-label="Primary">
+              <a href="./index.html" class="cb-nav__link"${cur("home")}>Home &amp; Syllabus</a>
+              <a href="./oracle.html" class="cb-nav__link"${cur("oracle")}>Textbook Oracle</a>
+              <a href="./labs.html" class="cb-nav__link"${cur("labs")}>Interactive Labs</a>
             </nav>
 
             <div class="flex items-center gap-2">
-              <a href="./oracle.html#cbds-bundle-tray" class="btn-glass px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5" title="Your Combined PDF Study Queue">
-                <span class="hidden sm:inline">PDF Queue</span>
-                <span class="sm:hidden">PDF</span>
-                <span id="nav-pdf-count" class="px-1.5 py-0.5 rounded-md bg-clinical-400/18 text-clinical-300 font-mono text-[11px] font-bold">0</span>
+              <a href="./oracle.html#cbds-bundle-tray" class="cb-iconbtn btn-glass px-3 py-2 rounded-xl text-xs" title="Your Combined PDF study queue">
+                ${iconQueue}
+                <span class="max-sm:sr-only">PDF Queue</span>
+                <span id="nav-pdf-count" class="cb-count" data-count="0">0</span>
               </a>
 
-              <button id="btn-bookmarks" type="button" class="btn-glass px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5" title="Saved High-Yield Topics">
-                <span class="hidden sm:inline">Saved</span>
-                <span class="sm:hidden">&#9733;</span>
-                <span id="bookmark-count" class="px-1.5 py-0.5 rounded-md bg-gold-500/20 text-gold-600 font-mono text-[11px] font-bold">0</span>
+              <button id="btn-bookmarks" type="button" class="cb-iconbtn btn-glass px-3 py-2 rounded-xl text-xs" title="Saved high-yield topics" aria-haspopup="dialog">
+                ${iconSaved}
+                <span class="max-sm:sr-only">Saved</span>
+                <span id="bookmark-count" class="cb-count" data-count="0">0</span>
               </button>
 
-              <a href="${primaryCtaHref}" class="btn-luxury px-3 sm:px-4 py-2 rounded-xl text-xs tracking-wide inline-flex items-center gap-1.5">
-                <span class="hidden sm:inline">${primaryCtaDesktop}</span>
-                <span class="sm:hidden">${primaryCtaMobile}</span>
-                <span>&rarr;</span>
+              <a href="${primaryCtaHref}" class="btn-luxury hidden sm:inline-flex px-4 py-2 rounded-xl text-xs tracking-wide">
+                <span>${primaryCtaDesktop}</span>
+                <span aria-hidden="true">&rarr;</span>
               </a>
 
-              <button id="btn-mobile-menu" type="button" class="md:hidden btn-glass p-2 rounded-xl text-[#0F1C36]" aria-label="Toggle Menu">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <button id="btn-mobile-menu" type="button" class="md:hidden btn-glass p-2 rounded-xl" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
               </button>
             </div>
           </div>
 
-          <div id="mobile-menu" class="hidden md:hidden border-t border-gold-500/20 bg-[#FCF9F2]/95 backdrop-blur-xl px-4 py-3 space-y-1.5 text-sm font-semibold">
-            <a href="./index.html" class="${mobCls("home")}">Home &amp; 4-Year Syllabus</a>
-            <a href="./oracle.html" class="${mobCls("oracle")}">BDS Textbook Oracle &amp; PDF Studio</a>
-            <a href="./labs.html" class="${mobCls("labs")}">32-Tooth Odontogram &amp; Dental Labs</a>
-          </div>
+          <nav id="mobile-menu" class="cb-mobile-menu hidden md:hidden px-4 py-3 space-y-1" aria-label="Mobile">
+            <a href="./index.html"${cur("home")}>Home &amp; 4-Year Syllabus</a>
+            <a href="./oracle.html"${cur("oracle")}>BDS Textbook Oracle &amp; PDF Studio</a>
+            <a href="./labs.html"${cur("labs")}>32-Tooth Odontogram &amp; Dental Labs</a>
+            <a href="${primaryCtaHref}" class="!bg-[#0F1C36] !text-white text-center mt-2">${primaryCtaMobile === "Labs" ? "Open Dental Labs" : "Start Studying"} &rarr;</a>
+          </nav>
         </header>
       `;
     }
@@ -437,57 +474,57 @@ window.BDS_CURRICULUM = {
     const footerEl = document.getElementById("cbds-footer-mount");
     if (footerEl) {
       footerEl.innerHTML = `
-        <footer class="relative z-10 border-t border-gold-500/25 bg-[#F2E9D8]/90 backdrop-blur-xl mt-16">
+        <footer class="cb-footer">
           <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-            <div class="grid md:grid-cols-12 gap-8 items-start">
-              <div class="md:col-span-5 space-y-3">
-                <div class="flex items-center gap-3">
-                  <div class="w-12 h-12 rounded-full overflow-hidden border-2 border-gold-500/65 bg-[#0B1324] flex items-center justify-center shadow-sm">
-                    <img id="brand-logo-footer" src="./logo.png?v=4" alt="Conquering BDS Crest" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" class="w-full h-full object-cover" />
+            <div class="grid md:grid-cols-12 gap-10">
+              <div class="md:col-span-5">
+                <div class="cb-brand">
+                  <span class="cb-brand__mark">
+                    <img id="brand-logo-footer" src="./assets/img/logo-160.webp" width="40" height="40" alt="" loading="lazy" decoding="async" onerror="${logoOnError}" />
                     ${crestFallbackSvg}
-                  </div>
-                  <div>
-                    <div class="font-display font-bold text-base text-gold-gradient tracking-wider">CONQUERING BDS</div>
-                    <div class="text-[11px] font-semibold text-clinical-300 uppercase tracking-widest">by Pratham Salunke</div>
-                  </div>
+                  </span>
+                  <span>
+                    <span class="cb-brand__name">CONQUERING BDS</span>
+                    <span class="cb-brand__by">by Pratham Salunke</span>
+                  </span>
                 </div>
-                <p class="text-xs text-[#475569] leading-relaxed max-w-sm">
-                  A comprehensive dental learning sanctuary uniting all four years of standard BDS textbooks, verified citations, exam-ready answers, interactive odontogram labs, and downloadable PDF study guides.
+                <p class="mt-4 text-sm text-[#526077] leading-relaxed max-w-sm">
+                  A study platform for all four years of BDS: standard textbooks with verified citations, exam-ready answers, interactive odontogram labs and downloadable PDF study guides.
                 </p>
               </div>
 
-              <div class="md:col-span-3 space-y-2">
-                <div class="text-xs font-mono font-bold uppercase tracking-wider text-gold-600">Explore Platform</div>
-                <ul class="space-y-1.5 text-xs font-medium text-[#334155]">
-                  <li><a href="./index.html#curriculum" class="hover:text-gold-600 transition">All 4 BDS Years Syllabus</a></li>
-                  <li><a href="./oracle.html" class="hover:text-gold-600 transition">BDS Textbook Oracle &amp; PDF Studio</a></li>
-                  <li><a href="./labs.html#odontogram-lab" class="hover:text-gold-600 transition">32-Tooth Interactive Odontogram</a></li>
-                  <li><a href="./labs.html#anatomy-lab" class="hover:text-gold-600 transition">Interactive Tooth Explorer</a></li>
+              <nav class="md:col-span-3" aria-label="Platform">
+                <h2>Platform</h2>
+                <ul class="space-y-2.5 text-sm font-medium">
+                  <li><a href="./index.html#curriculum">4-Year BDS Syllabus</a></li>
+                  <li><a href="./oracle.html">Textbook Oracle &amp; PDF Studio</a></li>
+                  <li><a href="./labs.html#odontogram-lab">32-Tooth Odontogram</a></li>
+                  <li><a href="./labs.html#anatomy-lab">Tooth Structure Explorer</a></li>
                 </ul>
-              </div>
+              </nav>
 
-              <div class="md:col-span-4 space-y-2">
-                <div class="text-xs font-mono font-bold uppercase tracking-wider text-gold-600">Academic Note</div>
-                <p class="text-xs text-[#475569] leading-relaxed">
-                  Curated strictly for dental academic study, viva preparation, and clinical revision. Always confirm patient-specific protocols and drug dosages with standard reference texts and clinical faculty.
+              <div class="md:col-span-4">
+                <h2>Academic note</h2>
+                <p class="text-sm text-[#526077] leading-relaxed">
+                  Curated for dental academic study, viva preparation and clinical revision. Always confirm patient-specific protocols and drug dosages with standard reference texts and clinical faculty.
                 </p>
               </div>
             </div>
 
-            <div class="border-t border-[#0F1C36]/10 mt-8 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#526077]">
-              <div>&copy; 2026 Conquering BDS by Pratham Salunke. All rights reserved.</div>
-              <div class="font-mono font-medium text-[#334155]">Standardized BDS Textbooks &bull; Exact Citations &bull; Interactive Clinical Labs</div>
+            <div class="border-t border-[#0F1C36]/10 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#526077]">
+              <div>&copy; ${new Date().getFullYear()} Conquering BDS by Pratham Salunke. All rights reserved.</div>
+              <div class="font-semibold">Textbook-cited &bull; Exam-ready &bull; Interactive labs</div>
             </div>
           </div>
         </footer>
 
-        <!-- SHARED BOOKMARKS MODAL -->
-        <div id="bookmarks-modal" class="hidden fixed inset-0 z-50 bg-[#0F1C36]/45 backdrop-blur-md flex items-center justify-center p-4">
-          <div class="glass-panel rounded-3xl max-w-lg w-full p-6 border-gold-500/45 bg-[#FAF6EE]/95 space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="font-display text-xl font-bold text-[#0F1C36]">Saved High-Yield Topics</h3>
-              <button id="close-bookmarks" type="button" class="text-[#526077] hover:text-[#0F1C36] p-1">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <!-- SHARED BOOKMARKS DIALOG -->
+        <div id="bookmarks-modal" class="cb-modal hidden fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="bookmarks-title">
+          <div class="cb-modal__panel max-w-lg w-full p-6 space-y-4">
+            <div class="flex items-center justify-between gap-4">
+              <h2 id="bookmarks-title" class="text-lg font-extrabold tracking-tight text-[#0F1C36]">Saved high-yield topics</h2>
+              <button id="close-bookmarks" type="button" class="btn-glass w-9 h-9 rounded-xl" aria-label="Close saved topics">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
@@ -496,26 +533,28 @@ window.BDS_CURRICULUM = {
           </div>
         </div>
 
-        <!-- SHARED TOAST -->
-        <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-2xl bg-[#0F1C36]/95 border border-gold-500/60 text-xs font-semibold text-[#F5DF9A] shadow-2xl"></div>
+        <!-- SHARED TOAST (announced politely to screen readers) -->
+        <div id="toast" class="cb-toast fixed bottom-5 right-5 left-5 sm:left-auto z-[80] hidden px-4 py-3 text-sm font-semibold" role="status" aria-live="polite"></div>
       `;
     }
 
     const mobBtn = document.getElementById("btn-mobile-menu");
     const mobMenu = document.getElementById("mobile-menu");
     if (mobBtn && mobMenu) {
-      mobBtn.addEventListener("click", () => mobMenu.classList.toggle("hidden"));
+      mobBtn.addEventListener("click", () => {
+        const willOpen = mobMenu.classList.contains("hidden");
+        setMobileMenu(willOpen);
+        mobBtn.setAttribute("aria-label", willOpen ? "Close menu" : "Open menu");
+      });
+      mobMenu.addEventListener("click", (e) => { if (e.target.closest("a")) setMobileMenu(false); });
     }
 
     const bmBtn = document.getElementById("btn-bookmarks");
     const bmModal = document.getElementById("bookmarks-modal");
     if (bmBtn && bmModal) {
-      bmBtn.addEventListener("click", () => {
-        renderBookmarksModal();
-        bmModal.classList.remove("hidden");
-      });
-      document.getElementById("close-bookmarks").addEventListener("click", () => bmModal.classList.add("hidden"));
-      bmModal.addEventListener("click", (e) => { if (e.target === bmModal) bmModal.classList.add("hidden"); });
+      bmBtn.addEventListener("click", () => openBookmarksModal(bmBtn));
+      document.getElementById("close-bookmarks").addEventListener("click", closeBookmarksModal);
+      bmModal.addEventListener("click", (e) => { if (e.target === bmModal) closeBookmarksModal(); });
 
       document.getElementById("bookmarks-list").addEventListener("click", (e) => {
         const openBtn = e.target.closest("[data-open-bookmark]");
@@ -536,6 +575,7 @@ window.BDS_CURRICULUM = {
       });
     }
 
+    bindGlobalKeys();
     updateHeaderBadges();
     attachSpotlightListeners();
     initScrollAnimations();

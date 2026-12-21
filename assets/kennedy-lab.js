@@ -734,18 +734,18 @@
         ? `<circle cx="0" cy="0" r="3.8" fill="#10B981" stroke="#0B1324" stroke-width="1.2"/>`
         : "";
       const ignTag = isIgnored && res.ignoredReason[i]
-        ? `<text x="0" y="3" text-anchor="middle" fill="#CBD5E1" font-size="8" font-family="JetBrains Mono, monospace" font-weight="800">${res.ignoredReason[i]}</text>`
+        ? `<text aria-hidden="true" x="0" y="3" text-anchor="middle" fill="#CBD5E1" font-size="8" font-family="JetBrains Mono, monospace" font-weight="800">${res.ignoredReason[i]}</text>`
         : "";
 
       html += `
-        <g class="ken-tooth-g" data-ken-tooth="${i}" opacity="${opacity}" role="button" tabindex="0" aria-label="Tooth ${fdi} ${POS_NAMES[i]}">
+        <g class="ken-tooth-g" data-ken-tooth="${i}" opacity="${opacity}" role="button" tabindex="0" aria-label="Tooth ${isIgnored && res.ignoredReason[i] ? res.ignoredReason[i] + " " : ""}${fdi} ${POS_NAMES[i]}">
           <g transform="translate(${c.x.toFixed(1)}, ${c.y.toFixed(1)}) rotate(${c.rot.toFixed(1)})">
             <path d="${crownPath}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" ${dash ? `stroke-dasharray="${dash}"` : ""} />
             ${extCross}
             ${restDot}
             ${ignTag}
           </g>
-          <text x="${c.lx.toFixed(1)}" y="${(c.ly + 3.5).toFixed(1)}" text-anchor="middle" fill="${raw === "present" ? "#F5DF9A" : (raw === "extract" ? "#FDA4AF" : "#94A3B8")}" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">${fdi}</text>
+          <text aria-hidden="true" x="${c.lx.toFixed(1)}" y="${(c.ly + 3.5).toFixed(1)}" text-anchor="middle" fill="${raw === "present" ? "#F5DF9A" : (raw === "extract" ? "#FDA4AF" : "#94A3B8")}" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">${fdi}</text>
         </g>
       `;
     }

@@ -598,7 +598,7 @@
                           ${isSub ? `<span class="text-[9px] font-mono font-bold px-1 py-0.5 rounded bg-amber-500/20 text-amber-900">SUB</span>` : ""}
                         </div>
                       </div>
-                      <select data-ohi-sub="${slot.id}" class="text-[10px] font-mono font-bold rounded-lg bg-[#F7F1E5] border border-[#0F1C36]/18 px-1.5 py-1 text-[#0F1C36] outline-none" title="Substitute or Exclude tooth">
+                      <select data-ohi-sub="${slot.id}" aria-label="Substitute or exclude ${slot.surfShort} index tooth (standard ${slot.primary})" class="text-[10px] font-mono font-bold rounded-lg bg-[#F7F1E5] border border-[#0F1C36]/18 px-1.5 py-1 text-[#0F1C36] outline-none" title="Substitute or Exclude tooth">
                         ${slot.options.map((opt) => `<option value="${opt}" ${rec.tooth === opt ? "selected" : ""}>${opt === "X" ? "X (Excl)" : (opt === slot.primary ? `${opt} (Std)` : `${opt} (Sub)`)}</option>`).join("")}
                       </select>
                     </div>

@@ -2838,21 +2838,21 @@
                     <span>Enamel Translucency</span>
                     <span id="t3d-enam-val" class="font-mono text-gold-600">96%</span>
                   </div>
-                  <input id="t3d-enam-slider" type="range" min="0" max="100" value="96" class="t3d-slider" />
+                  <input id="t3d-enam-slider" aria-label="Enamel translucency" type="range" min="0" max="100" value="96" class="t3d-slider" />
                 </div>
                 <div>
                   <div class="flex justify-between text-[11px] font-semibold text-[#0F1C36] mb-1">
                     <span>Dentin Opacity</span>
                     <span id="t3d-dent-val" class="font-mono text-gold-600">100%</span>
                   </div>
-                  <input id="t3d-dent-slider" type="range" min="15" max="100" value="100" class="t3d-slider" />
+                  <input id="t3d-dent-slider" aria-label="Dentin opacity" type="range" min="15" max="100" value="100" class="t3d-slider" />
                 </div>
                 <div>
                   <div class="flex justify-between text-[11px] font-semibold text-[#0F1C36] mb-1">
                     <span>3D Section Cutaway</span>
                     <span id="t3d-slice-val" class="font-mono text-clinical-300">Off</span>
                   </div>
-                  <input id="t3d-slice-slider" type="range" min="0" max="100" value="0" class="t3d-slider" />
+                  <input id="t3d-slice-slider" aria-label="3D section cutaway" type="range" min="0" max="100" value="0" class="t3d-slider" />
                 </div>
               </div>
 
